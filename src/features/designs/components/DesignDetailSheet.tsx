@@ -153,7 +153,7 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
           <div className="flex-1 overflow-y-auto pb-8 max-w-[100%] md:max-w-[600px] mx-auto no-scrollbar w-full">
             {isLoading || !detail ? (
               <div className="flex items-center justify-center py-20">
-                <BrandLoader size="md" />
+                <BrandLoader dotColor="bg-primary" size="md"/>
               </div>
             ) : (
               <div className="space-y-5 px-5">

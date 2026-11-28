@@ -1,4 +1,4 @@
-// Edit the store profile: PATCH /store/ (only changed keys are sent). Logo → purpose store_logo,
+// Edit the store profile: PATCH /store/ (only changed keys are sent). Logo → purpose product_thumbnail,
 // banner → store_banner; upload first, then pass the asset id.
 
 "use client";
@@ -78,7 +78,7 @@ export function StoreProfileSheet({ open, onOpenChange }: { open: boolean; onOpe
   const upload = async (kind: "logo" | "banner", file: File) => {
     setUploading(kind);
     try {
-      const a = await uploadAsset(file, kind === "logo" ? "store_logo" : "store_banner");
+      const a = await uploadAsset(file, kind === "logo" ? "product_thumbnail" : "store_banner");
       const v = { id: a.id, url: a.secure_url };
       if (kind === "logo") { setLogo(v); setRemoveLogo(false); } else { setBanner(v); setRemoveBanner(false); }
     } catch (e) {

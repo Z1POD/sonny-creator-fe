@@ -170,7 +170,7 @@ export function DesignCard({ design, onOpenDetail, onOpenEdit, onMutated }: Desi
               <Eye className="h-3 w-3" />
             </QuickBtn>
             {isPublished ? (
-              <QuickBtn onClick={handleArchive} title="Archive" loading={archiveMutation.isPending} danger>
+              <QuickBtn onClick={handleArchive} title="Archive" loading={archiveMutation.isPending} warn>
                 <Archive className="h-3 w-3" />
               </QuickBtn>
             ) : (
