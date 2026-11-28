@@ -14,7 +14,6 @@ import { useTelegram } from "@/shared/hooks/use-telegram";
 import { getStoredToken } from "@/shared/api/client";
 import { parseHref } from "@/lib/nav";
 import { parseStartParam } from "@/lib/telegram-start-param";
-import { homepageQuery, productsInfiniteQuery } from "@/features/market/queries";
 import { useAuthStore } from "../store";
 
 export type BootStage = 0 | 1 | 2 | 3;
@@ -39,7 +38,7 @@ export function useSplashBoot(redirect?: string) {
     const sp = parseStartParam(tg?.initDataUnsafe?.start_param);
     if (sp?.type === "product") return { slug: sp.id };
     if (sp?.type === "route") return sp.path;
-    return redirect || "/marketplace";
+    return redirect || "/catalog";
   }, [tg, redirect]);
 
   const go = useCallback(() => {
@@ -77,10 +76,8 @@ export function useSplashBoot(redirect?: string) {
       if (!alive()) return;
       setStage(2);
 
-      await Promise.allSettled([
-        qc.prefetchQuery(homepageQuery()),
-        qc.prefetchInfiniteQuery(productsInfiniteQuery({ sort: "popular", page_size: 12 })),
-      ]);
+      // Nothing heavy to warm for the studio: pages load their own data.
+      void qc;
       if (!alive()) return;
       setStage(3);
 

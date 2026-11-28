@@ -22,15 +22,15 @@ export function QuickBtn({
       onClick={onClick}
       disabled={loading}
       title={title}
-      className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-sm transition disabled:opacity-40 ${
+      className={`flex h-8 w-8 items-center justify-center rounded-full border shadow-md ring-1 ring-black/10 transition active:scale-90 disabled:opacity-40 ${
         danger
-          ? "border-red-500/30 bg-red-500/20 text-red-400 hover:bg-red-500/40"
+          ? "border-white/30 bg-destructive text-white hover:brightness-110"
           : warn
-          ? "border-amber-400/40 bg-amber-500/25 text-amber-300 hover:bg-amber-500/45"
-          : "border-white/30 bg-black/40 text-white/80 hover:bg-black/60"
+          ? "border-white/30 bg-gold text-gold-foreground hover:brightness-105"
+          : "border-border bg-background text-foreground hover:bg-surface-elevated"
       }`}
     >
-      {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : children}
+      {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : children}
     </button>
   );
 }

@@ -381,7 +381,7 @@ export function ProductList({ onClose }: { onClose: () => void }) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 no-scrollbar">
           {isLoading ? (
             <div className="flex h-32 items-center justify-center">
-              <BrandLoader dotColor="bg-primary" size="md"/>
+              <BrandLoader size="md"/>
             </div>
           ) : allProducts.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">

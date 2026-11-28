@@ -159,23 +159,23 @@ export function DesignCard({ design, onOpenDetail, onOpenEdit, onMutated }: Desi
           <div className="absolute right-2.5 top-2.5 flex flex-col gap-1.5 opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
             {isPublished ? (
               <QuickBtn onClick={handleCopyEdit} title="Copy & edit">
-                <Copy className="h-3 w-3" />
+                <Copy className="h-3.5 w-3.5" />
               </QuickBtn>
             ) : (
               <QuickBtn onClick={handleEdit} title="Edit">
-                <Pencil className="h-3 w-3" />
+                <Pencil className="h-3.5 w-3.5" />
               </QuickBtn>
             )}
             <QuickBtn onClick={(e) => { e.stopPropagation(); onOpenDetail(design); }} title="Details">
-              <Eye className="h-3 w-3" />
+              <Eye className="h-3.5 w-3.5" />
             </QuickBtn>
             {isPublished ? (
               <QuickBtn onClick={handleArchive} title="Archive" loading={archiveMutation.isPending} warn>
-                <Archive className="h-3 w-3" />
+                <Archive className="h-3.5 w-3.5" />
               </QuickBtn>
             ) : (
               <QuickBtn onClick={handleDelete} title="Delete" loading={deleteMutation.isPending} danger>
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-3.5 w-3.5" />
               </QuickBtn>
             )}
           </div>
