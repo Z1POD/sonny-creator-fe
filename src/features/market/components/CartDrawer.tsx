@@ -145,7 +145,7 @@ export function CartDrawer() {
           <button
             onClick={onCheckout}
             disabled={items.length === 0}
-            className="flex h-12 w-full items-center justify-center rounded-2xl bg-gold font-semibold text-gold-foreground transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-12 w-full items-center justify-center rounded-2xl bg-primary font-semibold text-primary-foreground transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
           >
             Checkout · {formatPrice(subtotal, currency)}
           </button>

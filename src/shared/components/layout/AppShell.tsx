@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTelegram } from "@/shared/hooks/use-telegram";
 import { cn } from "@/lib/utils";
+import { safeBack } from "@/shared/lib/navigation";
+import { useSwipeNavigation } from "@/shared/hooks/use-swipe-navigation";
 import { Header } from "./Header";
 import { BottomNav } from "./BottomNav";
 import { useTheme, applyThemeClass } from "@/shared/stores/theme-store";
@@ -39,9 +41,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const handleBack = useCallback(() => {
     // The studio asks before discarding unsaved work.
     if (location.pathname.startsWith("/studio")) window.dispatchEvent(new Event("studio:request-back"));
-    else if (router.history.canGoBack()) router.history.back();
-    else void navigate({ to: "/designs" });
-  }, [router, navigate, location.pathname]);
+    else safeBack(router, "/designs");
+  }, [router, location.pathname]);
+
+  const isTabRoot = ["/catalog", "/designs", "/store", "/wallet"].some((t) => location.pathname.startsWith(t));
+  useSwipeNavigation({
+    enabled: !isStudio,
+    tabs: ["/catalog", "/designs", "/store", "/wallet"],
+    pathname: location.pathname,
+    go: (to) => void navigate({ to }),
+    back: () => {
+      // On the first tab with nowhere to go back to, a swipe does nothing.
+      if (router.history.canGoBack() || !isTabRoot) handleBack();
+    },
+  });
 
   useEffect(() => {
     if (!tg?.BackButton) return;

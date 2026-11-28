@@ -51,7 +51,7 @@ export function ProductDetailPage({
         </p>
         <Link
           to="/marketplace"
-          className="mt-6 inline-flex h-11 items-center rounded-full border border-border bg-surface px-6 text-sm font-medium hover:border-gold"
+          className="mt-6 inline-flex h-11 items-center rounded-full border border-border bg-surface px-6 text-sm font-medium hover:border-primary"
         >
           Back to marketplace
         </Link>
@@ -166,10 +166,10 @@ function ProductDetailContent({
       action: { label: "View", onClick: openCart },
       duration: 4000,
       classNames: {
-        toast: "!border-gold/20 !bg-surface/80 backdrop-blur-xl",
-        title: "!text-gold",
+        toast: "!border-primary/20 !bg-surface/80 backdrop-blur-xl",
+        title: "!text-primary-ink",
         description: "!text-muted-foreground",
-        actionButton: "!bg-gold !text-gold-foreground",
+        actionButton: "!bg-primary !text-primary-foreground",
       },
     });
     setIsAdded(true);
@@ -307,7 +307,7 @@ function ProductDetailContent({
                   setIs3D((v) => !v);
                 }}
                 aria-pressed={is3D}
-                className="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-[11px] font-medium text-foreground backdrop-blur transition hover:border-gold"
+                className="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-[11px] font-medium text-foreground backdrop-blur transition hover:border-primary"
                 >
                 {is3D ? (
                     <>
@@ -447,7 +447,7 @@ function ProductDetailContent({
                                     ? "bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
                                     : isAdded
                                         ? "bg-[#083b32]/80 text-white"
-                                        : "bg-gold text-gold-foreground"
+                                        : "bg-primary text-primary-foreground"
                             }`}
                         >
                             {soldOutAll || (variant && !variant.available) ? (
@@ -481,7 +481,7 @@ function ProductDetailContent({
               <h2 className="mb-5 text-xl font-semibold tracking-tight">You might also like</h2>
               <button
                   onClick={() => navigate({ to: "/marketplace", hash: "shop-all" })}
-                  className="inline-flex h-8 items-center rounded-full border border-border bg-surface px-2 text-sm font-medium hover:border-gold"
+                  className="inline-flex h-8 items-center rounded-full border border-border bg-surface px-2 text-sm font-medium hover:border-primary"
               >
                   See more
               </button>
@@ -572,7 +572,7 @@ function PersonalizeMenu({ onPersonalize }: { onPersonalize: () => void }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => { haptics.impactOccurred("light"); setOpen((v) => !v); }}
-        className="grid h-10 w-10 place-items-center rounded-full border border-border/60 bg-background/70 text-foreground backdrop-blur transition hover:border-gold"
+        className="grid h-10 w-10 place-items-center rounded-full border border-border/60 bg-background/70 text-foreground backdrop-blur transition hover:border-primary"
       >
         <MoreHorizontal className="h-5 w-5" />
       </button>
@@ -587,7 +587,7 @@ function PersonalizeMenu({ onPersonalize }: { onPersonalize: () => void }) {
             onClick={() => { setOpen(false); onPersonalize(); }}
             className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
           >
-            <Palette className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+            <Palette className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" />
             <span>
               <span className="block text-sm font-medium">Personalize this design</span>
               <span className="block text-xs text-muted-foreground">Add your own artwork in the 3D studio</span>

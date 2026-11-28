@@ -45,7 +45,7 @@ export function ProductCard({ product, size = "default", page }: Props) {
   if (product.kind === "blank") {
     return (
       <div
-        className={`group relative flex flex-col overflow-hidden border border-border bg-surface transition-all duration-500 hover:border-gold ${radiusClass} ${sizeClass}`}
+        className={`group relative flex flex-col overflow-hidden border border-border bg-surface transition-all duration-500 hover:border-primary ${radiusClass} ${sizeClass}`}
       >
         <Link to="/studio" search={{ blank: product.slug }} className="relative flex-1 overflow-hidden" aria-label={`Customize ${product.title}`}>
           <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-[1.04]">
@@ -64,7 +64,7 @@ export function ProductCard({ product, size = "default", page }: Props) {
           <Link
             to="/studio"
             search={{ blank: product.slug }}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gold text-sm font-semibold text-gold-foreground transition-transform active:scale-[0.98]"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.98]"
           >
             <Palette className="h-4 w-4" /> Customize
           </Link>
@@ -77,7 +77,7 @@ export function ProductCard({ product, size = "default", page }: Props) {
     <Link
       to="/product/$slug"
       params={{ slug: product.slug }}
-      className={`group relative flex flex-col overflow-hidden border border-border bg-surface transition-all duration-500 hover:border-gold hover:apple-shadow ${radiusClass} ${sizeClass}`}
+      className={`group relative flex flex-col overflow-hidden border border-border bg-surface transition-all duration-500 hover:border-primary hover:apple-shadow ${radiusClass} ${sizeClass}`}
     >
       <div className="relative flex-1 overflow-hidden">
         <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-[1.04]">
@@ -96,7 +96,7 @@ export function ProductCard({ product, size = "default", page }: Props) {
         </div>
         <div className="absolute left-3 top-3 flex flex-col gap-2">
           {product.is_limited_edition && (
-            <span className="rounded-full bg-gold px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gold-foreground">
+            <span className="rounded-full bg-primary px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-foreground">
               Limited
             </span>
           )}
@@ -110,7 +110,7 @@ export function ProductCard({ product, size = "default", page }: Props) {
                 (stockBadge.kind === "out"
                   ? "bg-red-600 text-white"
                   : stockBadge.kind === "limited"
-                    ? "border border-gold bg-background/20 text-gold backdrop-blur-md"
+                    ? "border border-primary bg-background/20 text-primary-ink backdrop-blur-md"
                     : "bg-foreground text-background")
               }
             >

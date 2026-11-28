@@ -9,7 +9,7 @@ export function ProductRouteNotFound() {
     <div className="grid min-h-[60vh] place-items-center px-6 text-center">
       <div>
         <h2 className="text-2xl font-semibold tracking-tight">Piece not found</h2>
-        <a href="/marketplace" className="mt-4 inline-block text-sm text-gold">
+        <a href="/marketplace" className="mt-4 inline-block text-sm text-primary-ink">
           Back to marketplace
         </a>
       </div>

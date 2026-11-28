@@ -192,12 +192,12 @@ export function MarketplacePage() {
       {!isFiltered && homepage && (
         <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0 -z-10">
-            <div className="absolute left-1/2 top-1/3 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-gold/10 blur-3xl" />
+            <div className="absolute left-1/2 top-1/3 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
           </div>
 
           <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 pb-16 pt-10 md:grid-cols-2 md:gap-16 md:px-8 md:pb-24 md:pt-16">
             <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/5 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-gold">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/5 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-primary-ink">
                     <Sparkles className="h-3 w-3" />
                     {heroCollection?.name ?? "M I M O | Marketplace"}
                 </span>
@@ -205,7 +205,7 @@ export function MarketplacePage() {
                 <h1 className="mt-5 text-3xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-6xl">
                     Made
                     <br />
-                    <span className="text-gold text-2xl md:text-4xl">Just for You</span>
+                    <span className="text-primary-ink text-2xl md:text-4xl">Just for You</span>
                 </h1>
                 <p className="mt-5 hidden max-w-md text-base text-muted-foreground md:block">
                     {heroCollection?.description ??
@@ -227,7 +227,7 @@ export function MarketplacePage() {
                     <a
                     href="#shop-all"
                     onClick={() => haptics.impactOccurred("light")}
-                    className="inline-flex h-10 md:h-12 items-center rounded-full border border-border bg-surface px-6 text-sm font-medium transition-colors hover:border-gold"
+                    className="inline-flex h-10 md:h-12 items-center rounded-full border border-border bg-surface px-6 text-sm font-medium transition-colors hover:border-primary"
                     >
                     Browse all
                     </a>
@@ -270,7 +270,7 @@ export function MarketplacePage() {
 
                     <div className="absolute left-4 top-4 flex flex-col gap-2">
                       {featured.is_limited_edition && (
-                        <span className="w-fit rounded-full bg-gold px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gold-foreground">
+                        <span className="w-fit rounded-full bg-primary px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-foreground">
                           Limited
                         </span>
                       )}
@@ -283,7 +283,7 @@ export function MarketplacePage() {
                             (featuredStockBadge.kind === "out"
                               ? "bg-red-600 text-white"
                               : featuredStockBadge.kind === "limited"
-                                ? "border border-gold bg-background/20 text-gold"
+                                ? "border border-primary bg-background/20 text-primary-ink"
                                 : "bg-foreground text-background")
                           }
                         >
@@ -367,7 +367,7 @@ export function MarketplacePage() {
                         </div>
                       </div>
 
-                      <span className="text-[10px] font-medium uppercase tracking-[0.15em] text-gold/80">
+                      <span className="text-[10px] font-medium uppercase tracking-[0.15em] text-primary-ink/80">
                         Swipe
                       </span>
                     </div>
@@ -454,7 +454,7 @@ export function MarketplacePage() {
                   haptics.impactOccurred("light");
                   navigate({ to: "/marketplace", search: { store: s.slug } });
                 }}
-                className="group relative overflow-hidden rounded-2xl border border-border bg-surface p-5 text-left transition-all hover:border-gold"
+                className="group relative overflow-hidden rounded-2xl border border-border bg-surface p-5 text-left transition-all hover:border-primary"
               >
                 {s.banner_url && (
                   <img
@@ -517,7 +517,7 @@ export function MarketplacePage() {
                     navigate({ to: "/marketplace", search: { ...search, category: c.slug || undefined }, hash: "shop-all" });
                   }}
                   className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
-                    active ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:border-gold"
+                    active ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:border-primary"
                   }`}
                 >
                   {c.name}
@@ -557,7 +557,7 @@ export function MarketplacePage() {
                     fetchNextPage();
                   }}
                   disabled={isFetchingNextPage}
-                  className="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-6 text-sm font-medium transition hover:border-gold disabled:opacity-50"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-6 text-sm font-medium transition hover:border-primary disabled:opacity-50"
                 >
                   {isFetchingNextPage && <Loader2 className="h-4 w-4 animate-spin" />}
                   {isFetchingNextPage ? "Loading…" : "Load more pieces"}

@@ -155,7 +155,7 @@ export function PaymentPanel({ orderId, orderNumber, amountLabel, onDone }: Prop
     return <p className="py-10 text-center text-sm text-muted-foreground">No payment methods are available for this order yet.</p>;
   }
 
-  const inputCls = "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal outline-none focus:border-gold";
+  const inputCls = "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal outline-none focus:border-primary";
 
   return (
     <div className="space-y-5">
@@ -175,7 +175,7 @@ export function PaymentPanel({ orderId, orderNumber, amountLabel, onDone }: Prop
             onClick={() => { setMethodId(m.id); setFailure(null); }}
             className={cn(
               "flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition-colors",
-              methodId === m.id ? "border-gold bg-gold/5" : "border-border bg-surface hover:border-gold/50",
+              methodId === m.id ? "border-primary bg-primary/5" : "border-border bg-surface hover:border-primary/50",
             )}
           >
             {m.logoUrl && <img src={m.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-lg object-contain" loading="lazy" />}
@@ -264,7 +264,7 @@ export function PaymentPanel({ orderId, orderNumber, amountLabel, onDone }: Prop
               </label>
               {pay.isPending && step.startsWith("Uploading") && (
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full bg-gold transition-all" style={{ width: `${pct}%` }} />
+                  <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
                 </div>
               )}
             </div>
@@ -283,7 +283,7 @@ export function PaymentPanel({ orderId, orderNumber, amountLabel, onDone }: Prop
           )}
 
           <Button
-            className="h-12 w-full rounded-2xl bg-gold text-sm font-semibold text-gold-foreground"
+            className="h-12 w-full rounded-2xl bg-primary text-sm font-semibold text-primary-foreground"
             disabled={!ready || pay.isPending}
             onClick={() => { setFailure(null); pay.mutate(); }}
           >

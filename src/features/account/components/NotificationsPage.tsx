@@ -27,7 +27,7 @@ function Row({ n }: { n: AppNotification }) {
   const body = rest.join("\n").trim();
   const inner = (
     <>
-      <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/10 text-gold">
+      <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary-ink">
         <Bell className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1">
@@ -44,7 +44,7 @@ function Row({ n }: { n: AppNotification }) {
   );
   const cls = "flex gap-3 rounded-2xl border border-border bg-surface p-3.5";
   return n.metadata?.order_id ? (
-    <Link to="/orders" search={{ order: n.metadata.order_id }} className={cn(cls, "transition-colors hover:border-gold/50")}>
+    <Link to="/orders" search={{ order: n.metadata.order_id }} className={cn(cls, "transition-colors hover:border-primary/50")}>
       {inner}
     </Link>
   ) : (

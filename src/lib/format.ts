@@ -28,3 +28,6 @@ export const formatDate = (iso: string) =>
     day: "numeric",
     year: "numeric",
   });
+
+export const formatDateTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

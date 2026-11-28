@@ -166,7 +166,7 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
       >
         <img src={item.src} alt={item.name} crossOrigin="anonymous" loading="lazy" className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105" />
         {item.premium && (
-          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-gold">
+          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-primary">
             {locked ? <Lock className="h-2.5 w-2.5" /> : <Crown className="h-2.5 w-2.5" />}
           </span>
         )}
@@ -574,7 +574,7 @@ export function ZonesPanel() {
                         </span>
                         <span className="mt-0.5 block text-xs text-muted-foreground">
                           {!tierOk ? (
-                            <span className="inline-flex items-center gap-1 text-gold"><Lock className="h-3 w-3" />Requires {m.minTier} plan</span>
+                            <span className="inline-flex items-center gap-1 text-primary-ink"><Lock className="h-3 w-3" />Requires {m.minTier} plan</span>
                           ) : (
                             m.description
                           )}

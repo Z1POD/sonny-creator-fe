@@ -279,7 +279,7 @@ export function ProfilePage() {
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="font-medium">
                     {a.label || "Address"}
-                    {a.is_default && <span className="ml-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold">Default</span>}
+                    {a.is_default && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary-ink">Default</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {a.full_name} · {a.phone}
@@ -288,7 +288,7 @@ export function ProfilePage() {
                     {[a.line1, a.line2, a.city, a.state, a.country_code].filter(Boolean).join(", ")}
                   </p>
                   {!a.is_default && (
-                    <button className="mt-1.5 text-xs font-medium text-gold" onClick={() => makeDefault.mutate(a.id)}>
+                    <button className="mt-1.5 text-xs font-medium text-primary-ink" onClick={() => makeDefault.mutate(a.id)}>
                       Make default
                     </button>
                   )}
@@ -318,7 +318,7 @@ export function ProfilePage() {
       <Section
         title="Order history"
         action={
-          <Link to="/orders" className="flex items-center text-xs font-medium text-gold">
+          <Link to="/orders" className="flex items-center text-xs font-medium text-primary-ink">
             View all <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         }
