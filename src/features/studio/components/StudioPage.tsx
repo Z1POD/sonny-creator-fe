@@ -15,15 +15,14 @@ import {
   Check,
   Move,
   RotateCcw,
-  Shirt,
-} from "lucide-react";
+  Shirt, Save } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { appToast as toast } from "@/lib/toaster";
 import { ApiError } from "@/shared/api/client";
 import { useTelegram } from "@/shared/hooks/use-telegram";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { isTelegramMiniApp } from "@/shared/hooks/use-telegram";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/shared/stores/theme-store";
 import { useConfirm } from "@/shared/components/ConfirmModal";
@@ -51,11 +50,11 @@ const SAVE_STEPS: { id: NonNullable<ReturnType<typeof useStudio.getState>["saveS
 type SheetPanel = Exclude<PanelId, null | "adjust">;
 
 const TOOLS: { id: Exclude<PanelId, null>; label: string; icon: typeof Type }[] = [
-  { id: "adjust", label: "Adjust", icon: Move },
   { id: "artwork", label: "Add", icon: Sparkles },
   { id: "color", label: "Color", icon: Palette },
+  { id: "zones", label: "Zone", icon: Shirt },
   { id: "layers", label: "Layers", icon: LayersIcon },
-  { id: "zones", label: "Zones", icon: Shirt },
+  { id: "adjust", label: "Adjust", icon: Move },
 ];
 
 /** Merged tools: one rail button covers related panels. */
@@ -159,6 +158,7 @@ function ContinueButton({ onSave }: { onSave: () => void }) {
     >
       {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       {saving ? "Saving" : "Continue"}
+      {!saving && <Save className="h-4 w-4" />}
     </button>
   );
 }
@@ -166,15 +166,19 @@ function ContinueButton({ onSave }: { onSave: () => void }) {
 /** Top of the studio: [back + edit/preview] centred; the product title, theme and Continue flank it on larger screens. */
 function TopBar({ onSave, onBack }: { onSave: () => void; onBack: () => void }) {
   const product = useStudio((s) => s.product!);
+  // Inside the Telegram mini app the native back button is shown, so ours is hidden.
+  const inTelegram = isTelegramMiniApp();
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-start gap-3 p-3 pt-5 safe-top sm:p-5 sm:pt-7">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-start gap-3 px-3 pt-[calc(var(--tg-safe-area-top,0px)+env(safe-area-inset-top)+2.25rem)] sm:px-5 sm:pt-[calc(var(--tg-safe-area-top,0px)+2rem)]">
       <div className="glass pointer-events-auto hidden h-12 items-center justify-self-start rounded-full border border-border px-5 shadow-glass md:flex">
         <p className="text-[14px] font-semibold tracking-tight text-foreground">{product.name}</p>
       </div>
       <div className="glass pointer-events-auto col-start-2 flex h-12 items-center gap-1 rounded-full border border-border pl-1.5 pr-1.5 shadow-glass">
-        <button aria-label="Back" onClick={onBack} className="flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted">
-          <ChevronLeft className="h-5 w-5" />
-        </button>
+        {!inTelegram && (
+          <button aria-label="Back" onClick={onBack} className="flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted">
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
         <ModeSwitch />
       </div>
       <div className="glass pointer-events-auto col-start-3 hidden h-12 items-center gap-1 justify-self-end rounded-full border border-border p-1.5 shadow-glass md:flex">
@@ -189,7 +193,7 @@ function TopBar({ onSave, onBack }: { onSave: () => void; onBack: () => void }) 
 function DockHeader({ onSave }: { onSave: () => void }) {
   const product = useStudio((s) => s.product!);
   return (
-    <div className="flex items-center justify-between gap-3 px-1.5 pb-1.5 pt-0.5">
+    <div className="flex items-center justify-between gap-3 px-1.5 pb-2.5 pt-0.5">
       <p className="min-w-0 truncate pl-1 text-[13px] font-semibold tracking-tight text-foreground">{product.name}</p>
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
@@ -204,20 +208,20 @@ function ToolRail({ flat = false }: { flat?: boolean }) {
   const setPanel = useStudio((s) => s.setPanel);
   const current = panel ? TOOL_GROUP[panel] : null;
   return (
-    <nav className={cn("pointer-events-auto flex gap-1 md:flex-col", flat ? "justify-between" : "glass rounded-[22px] border border-border p-1.5 shadow-glass")}>
+    <nav className={cn("pointer-events-auto flex gap-1 md:flex-col", flat ? "justify-between bg-background rounded-[28px] border border-border" : "glass rounded-[22px] border border-border p-1.5 shadow-glass")}>
       {TOOLS.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
           onClick={() => setPanel(current === id ? null : id)}
           aria-pressed={current === id}
           className={cn(
-            "group flex h-14 flex-col items-center justify-center gap-1 rounded-[16px] transition-all duration-200 md:h-[60px] md:w-[60px]",
+            "group flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-[18px] transition-all duration-200 md:h-[60px] md:w-[60px]",
             flat ? "flex-1" : "w-14",
             current === id ? "bg-primary text-primary-foreground shadow-elevated" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          <Icon className="h-[19px] w-[19px]" strokeWidth={1.8} />
-          <span className="text-[10px] font-medium leading-none">{label.split(" ")[0]}</span>
+          <Icon className="h-6 w-6 md:h-[19px] md:w-[19px]" strokeWidth={1.8} />
+          <span className="text-[11px] font-medium leading-none">{label.split(" ")[0]}</span>
         </button>
       ))}
     </nav>
@@ -246,24 +250,28 @@ function DesktopPanel() {
   );
 }
 
-function MobilePanel() {
+/** A floating sheet that sits just above the tool dock (plain fixed layer: no drawer, so the dock stays usable). */
+function MobilePanel({ dockHeight }: { dockHeight: number }) {
   const panel = useStudio((s) => s.panel);
   const setPanel = useStudio((s) => s.setPanel);
+  if (!panel || panel === "adjust") return null;
   return (
-    <Drawer open={!!panel && panel !== "adjust"} onOpenChange={(o) => !o && setPanel(null)} shouldScaleBackground={false}>
-      <DrawerContent className="max-h-[50vh] border-border bg-background">
-        {panel && panel !== "adjust" && (
-          <>
-            <div className="flex items-center justify-between px-5 pb-1 pt-3">
-              <DrawerTitle className="text-[17px] font-semibold tracking-tight">{PANEL_TITLES[panel]}</DrawerTitle>
-            </div>
-            <div className="no-scrollbar overflow-y-auto px-5 pb-8 pt-3 safe-bottom">
-              <PanelBody panel={panel} />
-            </div>
-          </>
-        )}
-      </DrawerContent>
-    </Drawer>
+    <section
+      key={panel}
+      aria-label={PANEL_TITLES[panel]}
+      className="animate-studio-rise pointer-events-auto absolute inset-x-4 z-20 mx-auto flex max-w-md flex-col overflow-hidden rounded-[28px] border border-border bg-background shadow-glass"
+      style={{ bottom: dockHeight + 8, maxHeight: `calc(100dvh - ${dockHeight}px - 7rem)` }}
+    >
+      <div className="flex shrink-0 items-center justify-between px-5 pb-1 pt-4">
+        <h2 className="text-[17px] font-semibold tracking-tight">{PANEL_TITLES[panel]}</h2>
+        <button aria-label="Close panel" onClick={() => setPanel(null)} className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">
+        <PanelBody panel={panel} />
+      </div>
+    </section>
   );
 }
 
@@ -389,6 +397,17 @@ export function StudioPage() {
   const canvasError = useStudio((s) => s.canvasError);
   const saveIndex = SAVE_STEPS.findIndex((st) => st.id === saveStep);
   const isMobile = useIsMobile();
+  // Height of the floating tool dock, so the panel sheet can float right above it.
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockHeight, setDockHeight] = useState(150);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setDockHeight(el.offsetHeight));
+    ro.observe(el);
+    setDockHeight(el.offsetHeight);
+    return () => ro.disconnect();
+  });
   const [captures, setCaptures] = useState<MockupCapture[]>([]);
   const [result, setResult] = useState<SaveDesignResult | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -587,9 +606,9 @@ export function StudioPage() {
           {mode === "edit" ? (
             <>
               {isMobile ? (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center p-3 safe-bottom">
-                  <div className="glass pointer-events-auto w-full max-w-md rounded-[26px] border border-border p-1.5 shadow-glass">
-                    <DockHeader onSave={handleSave} />
+                <div ref={dockRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-[calc(max(env(safe-area-inset-bottom),var(--tg-safe-area-bottom,0px))+1.25rem)]">
+                  <div className="glass pointer-events-auto w-full max-w-md rounded-[28px] border border-border p-2 shadow-glass">
+                    {!panel && <DockHeader onSave={handleSave} />}
                     <ToolRail flat />
                   </div>
                 </div>
@@ -598,11 +617,11 @@ export function StudioPage() {
                   <ToolRail />
                 </div>
               )}
-              {isMobile ? <MobilePanel /> : <DesktopPanel />}
+              {isMobile ? <MobilePanel dockHeight={dockHeight} /> : <DesktopPanel />}
               {panel === "adjust" && <AdjustSheet />}
             </>
           ) : (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3 safe-bottom sm:p-5">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-4 pb-[calc(max(env(safe-area-inset-bottom),var(--tg-safe-area-bottom,0px))+1.25rem)] sm:px-5">
               {isMobile && (
                 <div className="glass pointer-events-auto w-full max-w-md rounded-[22px] border border-border p-1.5 shadow-glass">
                   <DockHeader onSave={handleSave} />
@@ -631,6 +650,8 @@ export function StudioPage() {
               detail={canvasError}
               onRetry={() => window.location.reload()}
               retryLabel="Reload studio"
+              secondaryLabel="Go Back"
+              onSecondary={goBack}
             />
           )}
           {dragging && !saveStep && (

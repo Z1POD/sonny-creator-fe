@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect } from "react";
-import { useLocation, useRouter } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTelegram } from "@/shared/hooks/use-telegram";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { useTheme, applyThemeClass } from "@/shared/stores/theme-store";
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const router = useRouter();
+  const navigate = useNavigate();
   const isStudio = location.pathname.startsWith("/studio");
   const isMinimal = isStudio;
 
@@ -38,15 +39,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const handleBack = useCallback(() => {
     // The studio asks before discarding unsaved work.
     if (location.pathname.startsWith("/studio")) window.dispatchEvent(new Event("studio:request-back"));
-    else router.history.back();
-  }, [router, location.pathname]);
+    else if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: "/designs" });
+  }, [router, navigate, location.pathname]);
 
   useEffect(() => {
     if (!tg?.BackButton) return;
 
     const canGoBack = router.history.canGoBack();
 
-    if (isFullscreen && canGoBack) {
+    // The studio drops its own back arrow inside Telegram, so Telegram's Back button must always be there.
+    if (isTelegram && (canGoBack || isStudio)) {
       tg.BackButton.show();
       tg.BackButton.onClick(handleBack);
     } else {
@@ -54,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
 
     return () => tg.BackButton.offClick(handleBack);
-  }, [tg, isFullscreen, handleBack, router, location.pathname]);
+  }, [tg, isTelegram, isStudio, handleBack, router, location.pathname]);
 
   useEffect(() => {
     const root = document.documentElement;
