@@ -172,15 +172,14 @@ function VariantMatrix({
 /** Cost = blank + print. The markup is a % of that cost, so the creator's margin is what they expect. */
 function PricingPreview({
   cost,
-  markupPct,
+  markupAmt,
   currency,
 }: {
   /** Blank + print, combined. */
   cost: number;
-  markupPct: number;
+  markupAmt: number;
   currency: CurrencyLike;
 }) {
-  const markupAmt = (cost * markupPct) / 100;
   const retail = cost + markupAmt;
   const f = (n: number) => formatPrice(n, currency);
 
@@ -225,7 +224,8 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
   // Form state
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [markupPct, setMarkupPct] = useState(0);
+  // The creator types an AMOUNT; the percentage is derived from it against the base price.
+  const [markupAmt, setMarkupAmt] = useState(0);
   const [markupInput, setMarkupInput] = useState("0");
   const [isLimited, setIsLimited] = useState(false);
   const [allowsOnTop, setAllowsOnTop] = useState(false);
@@ -245,9 +245,8 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
     setTitle(product.title ?? "");
     setDescription(product.description ?? "");
     const markup = parseFloat(product.pricing.markup_price) || 0;
-    const pct = cost > 0 ? Math.round((markup / cost) * 10000) / 100 : 0;
-    setMarkupPct(pct);
-    setMarkupInput(String(pct));
+    setMarkupAmt(markup);
+    setMarkupInput(markup ? String(markup) : "");
     setIsLimited(product.is_limited_edition);
     setAllowsOnTop(!!product.allows_customization_on_top);
     setIsPrivate(!!product.is_private);
@@ -276,21 +275,22 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
     });
   };
 
-  // Slider ↔ input sync
-  const handleMarkupSlider = (val: number) => {
-    setMarkupPct(val);
-    setMarkupInput(String(val));
-    setDirty(true);
-  };
+  const decimals = product?.pricing.currency.decimal_places ?? 2;
+  const markupPct = cost > 0 ? (markupAmt / cost) * 100 : 0;
 
+  // Amount input drives everything; the slider and the % read-out follow it.
   const handleMarkupInput = (raw: string) => {
     setMarkupInput(raw);
     const n = parseFloat(raw);
-    if (!isNaN(n)) {
-      const clamped = Math.min(200, Math.max(0, n));
-      setMarkupPct(Math.round(clamped * 100) / 100);
-      setDirty(true);
-    }
+    setMarkupAmt(isNaN(n) ? 0 : Math.max(0, n));
+    setDirty(true);
+  };
+
+  const handleMarkupSlider = (pct: number) => {
+    const amt = Math.round(((cost * pct) / 100) * 10 ** decimals) / 10 ** decimals;
+    setMarkupAmt(amt);
+    setMarkupInput(amt ? String(amt) : "");
+    setDirty(true);
   };
 
   const isPending = !!product && product.status === "pending_review";
@@ -302,11 +302,11 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
   const blockers = useMemo<PublishBlocker[]>(() => {
     if (!product) return [];
     const out: PublishBlocker[] = [];
-    if (markupPct <= 0) out.push("markup_required");
+    if (markupAmt <= 0) out.push("markup_required");
     if (enabledIds.size === 0) out.push("no_variants");
     if (product.publish_blockers.includes("no_mockups")) out.push("no_mockups");
     return out;
-  }, [product, markupPct, enabledIds]);
+  }, [product, markupAmt, enabledIds]);
 
   const buildPayload = (p: ProductDetail): UpdateProductPayload => {
     const payload: UpdateProductPayload = {};
@@ -315,7 +315,7 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
       payload.description = description;
     }
     if (hasStore) {
-      payload.markup_price = ((cost * markupPct) / 100).toFixed(p.pricing.currency.decimal_places ?? 2);
+      payload.markup_price = markupAmt.toFixed(p.pricing.currency.decimal_places ?? 2);
       payload.enabled_variant_ids = [...enabledIds];
       payload.allows_customization_on_top = allowsOnTop;
       if (isDraft) {
@@ -542,23 +542,27 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
                       exit={{ opacity: 0, x: 6 }}
                       className="space-y-4"
                     >
-                      {/* Markup — slider + number input */}
-                      <div className="space-y-1.5">
+                      {/* Markup — amount input; the slider and % follow it */}
+                      <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <Label htmlFor="e-markup">Markup</Label>
-                          <div className="flex items-center gap-1">
-                            <Input
-                              type="number"
-                              min={0}
-                              max={200}
-                              step={1}
-                              value={markupInput}
-                              onChange={(e) => handleMarkupInput(e.target.value)}
-                              onBlur={() => setMarkupInput(String(markupPct))}
-                              className="h-7 w-16 rounded-lg px-2 text-xs text-right"
-                            />
-                            <span className="text-xs text-muted-foreground">%</span>
-                          </div>
+                          <Label htmlFor="e-markup-amt">Your markup</Label>
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                            {markupPct.toFixed(markupPct >= 100 ? 0 : 1)}% of base price
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">{currency.symbol ?? currency.code ?? ""}</span>
+                          <Input
+                            id="e-markup-amt"
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            step={Math.pow(10, -decimals)}
+                            placeholder="0"
+                            value={markupInput}
+                            onChange={(e) => handleMarkupInput(e.target.value)}
+                            className="h-10 rounded-xl text-right text-base font-semibold tabular-nums"
+                          />
                         </div>
                         <input
                           id="e-markup"
@@ -566,13 +570,14 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
                           min={0}
                           max={200}
                           step={1}
-                          value={markupPct}
+                          value={Math.min(200, Math.round(markupPct))}
                           onChange={(e) => handleMarkupSlider(Number(e.target.value))}
+                          aria-label="Markup as a percentage of the base price"
                           className="w-full accent-primary"
                         />
-                        <PricingPreview cost={cost} markupPct={markupPct} currency={currency} />
+                        <PricingPreview cost={cost} markupAmt={markupAmt} currency={currency} />
                         <p className="text-[10px] text-muted-foreground">
-                          Markup is a percentage of the base price. Buyers pay base price + your markup.
+                          Enter the amount you want to earn on each sale. The percentage shows how much that is compared with the base price.
                         </p>
                       </div>
 

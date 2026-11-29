@@ -11,6 +11,7 @@
 "use client";
 
 import { useState } from "react";
+import { buildProductShareLink } from "@/shared/lib/share-link";
 import { Link } from "@tanstack/react-router";
 import { Sparkles, Tag, Globe, Share2 } from "lucide-react";
 import { appToast as toast } from "@/lib/toaster";
@@ -102,7 +103,7 @@ export function DiscountSuggestionCard({ products, productsLoading }: Props) {
                 openShareDrawer({
                   title: firstDraft.title,
                   slug: firstDraft.slug,
-                  url: firstDraft.public_link,
+                  url: buildProductShareLink(firstDraft),
                   imageUrl: firstDraft.thumbnail_url ?? undefined,
                   productId: firstDraft.id,
                   shouldPublish: true,

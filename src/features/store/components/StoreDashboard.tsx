@@ -3,6 +3,7 @@
 "use client";
 
 import { useState } from "react";
+import { buildProductShareLink } from "@/shared/lib/share-link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
@@ -119,13 +120,13 @@ function ProductCard({
 
   const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!p.public_link) return;
+    if (!buildProductShareLink(p)) return;
 
 
     openShareDrawer({
       title: p.title,
       slug: p.slug,
-      url: p.public_link,
+      url: buildProductShareLink(p),
       imageUrl: p.thumbnail_url ?? undefined,
       productId: p.id,
       shouldPublish: false,

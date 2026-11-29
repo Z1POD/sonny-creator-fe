@@ -1,5 +1,7 @@
 "use client";
 
+import { useBlankOptions } from "@/shared/lib/blank-options";
+import type { CatalogBlank } from "../api";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -13,6 +15,33 @@ import { catalogListInfiniteQuery, catalogCategoriesQuery } from "../queries";
 import { haptics } from "@/shared/lib/haptics";
 import { formatPrice } from "@/lib/format";
 
+
+/** Available colours (dots) and sizes of a blank; read from the row, else from the blank's studio config. */
+function BlankAttributes({ blank }: { blank: CatalogBlank }) {
+  const { colors, sizes } = useBlankOptions(blank.slug, { colors: blank.colors, sizes: blank.sizes });
+  if (colors.length === 0 && sizes.length === 0) return null;
+  return (
+    <div className="space-y-1 border-t border-white/10 pt-1.5 text-[10px] text-white/80 sm:pt-2 sm:text-xs">
+      {colors.length > 0 && (
+        <div className="flex items-center justify-between">
+          <span className="opacity-70">Colors</span>
+          <div className="flex items-center gap-1">
+            {colors.slice(0, 5).map((c) => (
+              <span key={c.name + c.hex} title={c.name} className="h-3 w-3 rounded-full border border-white/30" style={{ backgroundColor: c.hex }} />
+            ))}
+            {colors.length > 5 && <span className="ml-1 text-[9px] font-medium">+{colors.length - 5}</span>}
+          </div>
+        </div>
+      )}
+      {sizes.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="opacity-70">Sizes</span>
+          <span className="max-w-[70%] truncate text-right font-semibold">{sizes.join(", ")}</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function CatalogPage() {
   const lightbox = useLightbox();
@@ -233,68 +262,7 @@ export function CatalogPage() {
                           </p>
                         </div>
 
-                        {/* Attributes */}
-                        <div className="border-t border-white/10 pt-1.5 sm:pt-2 text-white/80">
-                          {/* Mobile */}
-                          <div className="sm:hidden space-y-0.5 text-[10px] leading-tight">
-                            <div className="flex justify-between items-center">
-                              <span className="opacity-70">Colors</span>
-
-                              <div className="flex items-center gap-1">
-                                {b.colors.slice(0, 4).map((color) => (
-                                  <span
-                                    key={color.name}
-                                    title={color.name}
-                                    className="h-3 w-3 rounded-full border border-white/30"
-                                    style={{ backgroundColor: color.hex }}
-                                  />
-                                ))}
-
-                                {b.colors.length > 4 && (
-                                  <span className="ml-1 text-[9px] font-medium">
-                                    +{b.colors.length - 4}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="opacity-70">Sizes</span>
-                              <span className="truncate max-w-[60%] text-right">
-                                {b.sizes.join(", ")}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Tablet/Desktop */}
-                          <div className="hidden sm:block space-y-1.5 text-xs">
-                            <div className="flex justify-between items-center">
-                              <span className="opacity-70">Colors</span>
-
-                              <div className="flex items-center gap-1">
-                                {b.colors.slice(0, 4).map((color) => (
-                                  <span
-                                    key={color.name}
-                                    title={color.name}
-                                    className="h-3 w-3 rounded-full border border-white/30"
-                                    style={{ backgroundColor: color.hex }}
-                                  />
-                                ))}
-
-                                {b.colors.length > 4 && (
-                                  <span className="ml-1 text-[9px] font-medium">
-                                    +{b.colors.length - 4}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="font-medium opacity-70">Sizes</span>
-                              <span className="font-semibold truncate max-w-[70%] text-right">
-                                {b.sizes.join(", ")}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
+                        <BlankAttributes blank={b} />
 
                         <Button
                           disabled={isOpeningStudio || !b.inStock}

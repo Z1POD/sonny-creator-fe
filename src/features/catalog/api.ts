@@ -5,6 +5,7 @@
 //   GET /catalog/categories/tree/     category tree
 // Both are public (called without the token so a stale one can't break browsing).
 
+import { pickBlankOptions } from "@/shared/lib/blank-options";
 import { api, type Page } from "@/shared/api/client";
 
 /** Money object used across the contract. */
@@ -77,8 +78,8 @@ export function mapBlank(r: RawBlankItem): CatalogBlank {
       : null,
     inStock: r.in_stock !== false,
     availableQuantity: r.available_quantity ?? null,
-    colors: r.colors ?? [],
-    sizes: r.sizes ?? [],
+    colors: pickBlankOptions(r).colors,
+    sizes: pickBlankOptions(r).sizes,
   };
 }
 

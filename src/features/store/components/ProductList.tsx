@@ -3,6 +3,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo } from "react";
+import { buildProductShareLink } from "@/shared/lib/share-link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -116,13 +117,13 @@ function ProductRow({
 
   const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!product.public_link) return;
+    if (!buildProductShareLink(product)) return;
 
 
     openShareDrawer({
       title: product.title,
       slug: product.slug,
-      url: product.public_link,
+      url: buildProductShareLink(product),
       imageUrl: product.thumbnail_url ?? undefined,
       productId: product.id,
       shouldPublish: false,

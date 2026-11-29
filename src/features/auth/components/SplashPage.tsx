@@ -11,7 +11,7 @@ import { ghostClass, pillClass, SplashLayout } from "./SplashLayout";
 
 const LABEL: Record<BootStage, string> = {
   0: "Getting ready…",
-  1: "Signing you in…",
+  1: "Launching…",
   2: "Loading your studio…",
   3: "Welcome",
 };
