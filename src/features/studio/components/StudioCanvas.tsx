@@ -7,7 +7,7 @@ import { registerCapture } from "../lib/capture";
 import { orbitLimits } from "../lib/orbit-limits";
 import { zoneCameraPosition } from "../lib/zone-camera";
 import { useStudio } from "../store";
-import { DEFAULT_STUDIO_BACKGROUND } from "../contract";
+import type { MockupCapture } from "../types";
 
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import { Shirt } from "./ProductModel";
@@ -75,9 +75,9 @@ function Rig() {
       const autoRotate = controls.current?.autoRotate ?? false;
       if (controls.current) controls.current.autoRotate = false;
       const target = new THREE.Vector3(...product.camera.target);
-      // The canvas is transparent (the page behind it carries the colour), so mockups are composited on the chosen background.
-      const background = useStudio.getState().bgColor ?? product.background ?? DEFAULT_STUDIO_BACKGROUND;
-      const out = [];
+      // Mockups are captured with a TRANSPARENT background (alpha PNG). The chosen background colour travels with the
+      // design as `background_color` in the save payload, and the market app paints it behind the transparent image.
+      const out: MockupCapture[] = [];
       // Always render to the same square frame, whatever the screen: a portrait phone viewport would otherwise
       // crop the model sideways. Pixel ratio 1 keeps the output size identical on every device.
       const prevSize = gl.getSize(new THREE.Vector2());
@@ -88,12 +88,12 @@ function Rig() {
       gl.setSize(CAPTURE_SIZE, CAPTURE_SIZE, false);
       persp.aspect = 1;
       persp.updateProjectionMatrix();
-      for (const { angle, position: pos } of requests) {
+      for (const { angle, position: pos, lookAt, zoneId, zoneName } of requests) {
         camera.position.set(...pos);
-        camera.lookAt(target);
+        camera.lookAt(lookAt ? new THREE.Vector3(...lookAt) : target);
         camera.updateMatrixWorld();
         gl.render(scene, camera);
-        out.push({ angle, dataUrl: withBackground(gl.domElement, background) });
+        out.push({ angle, dataUrl: gl.domElement.toDataURL("image/png"), ...(zoneId ? { zoneId } : {}), ...(zoneName ? { zoneName } : {}) });
         await new Promise((r) => setTimeout(r, 16));
       }
       gl.setPixelRatio(prevRatio);
@@ -129,19 +129,6 @@ function Rig() {
       onStart={() => (anim.current = null)}
     />
   );
-}
-
-/** PNG data URL of the WebGL canvas painted over a solid background colour. */
-function withBackground(source: HTMLCanvasElement, color: string): string {
-  const flat = document.createElement("canvas");
-  flat.width = source.width;
-  flat.height = source.height;
-  const ctx = flat.getContext("2d");
-  if (!ctx) return source.toDataURL("image/png");
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, flat.width, flat.height);
-  ctx.drawImage(source, 0, 0);
-  return flat.toDataURL("image/png");
 }
 
 /** Mirrors drei's loading state into the studio store so the page can show its loading overlay. */

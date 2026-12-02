@@ -226,6 +226,10 @@ export interface RawStudioConfig {
     upload?: { max_bytes?: number; accepted_mime_types?: string[]; allowed?: boolean };
   };
   capture?: { shots: { angle: CaptureAngle; position: Vec3 }[] };
+  /** Assumed field: max mockups a creator may publish (see BACKEND_NOTES.md). Also read as `mockup_limit` / `max_mockups`. */
+  limits?: { max_mockups?: number };
+  mockup_limit?: number;
+  max_mockups?: number;
   /** Plan of the signed-in buyer (drives which methods / premium artwork are unlocked). */
   user_tier: UserTier;
   /** Starting layers. Empty for a blank; the creator's layers when `?from=` is used. */
@@ -277,7 +281,7 @@ export interface RawSaveDesignBody {
   print_method_id: string;
   print_zones: RawSaveZone[];
   /** One registered `design_mockup` asset per captured angle. */
-  mockups: { asset_id: string; angle: CaptureAngle; is_primary: boolean; display_order: number }[];
+  mockups: { asset_id: string; angle: CaptureAngle; zone_id?: string; is_primary: boolean; display_order: number }[];
   /** Client-side estimate for diagnostics only; the server recomputes the price. */
   client_price_estimate: { amount: string; currency_code: string };
   client: { app: "buyer-studio" | "creator-studio"; captured_at: string };
@@ -303,13 +307,39 @@ export interface RawSaveDesignResponse {
 /** Canvas colour used when the backend sends none. Independent of the light / dark UI theme. */
 export const DEFAULT_STUDIO_BACKGROUND = "#e4e7ec";
 
-const DEFAULT_SHOTS: CaptureShot[] = [
+export const BODY_ANGLES = ["front", "back", "left", "right", "three_quarter"] as const;
+
+export const DEFAULT_SHOTS: CaptureShot[] = [
   { angle: "front", position: [0, 0.05, 1.6] },
   { angle: "back", position: [0, 0.05, -1.6] },
   { angle: "left", position: [1.6, 0.05, 0] },
   { angle: "right", position: [-1.6, 0.05, 0] },
-  { angle: "detail", position: [0.15, 0.1, 0.8] },
+  { angle: "three_quarter", position: [1.1, 0.12, 1.2] },
 ];
+
+/** The five body angles: positions from the product config when present, defaults for any that are missing. */
+export function resolveCaptureShots(configured: { angle: CaptureAngle; position: Vec3 }[] | undefined | null): CaptureShot[] {
+  return BODY_ANGLES.map((angle) => {
+    const hit = configured?.find((s) => s.angle === angle);
+    return hit ? { angle, position: hit.position } : DEFAULT_SHOTS.find((s) => s.angle === angle)!;
+  });
+}
+
+export const DEFAULT_MOCKUP_LIMIT = 5;
+
+/** Max mockups a creator can publish: `limits.max_mockups` / `mockup_limit` / `max_mockups` (assumed), default 5, clamped 1..12. */
+export function resolveMockupLimit(config: { limits?: { max_mockups?: unknown } | null; mockup_limit?: unknown; max_mockups?: unknown } | null | undefined): number {
+  const raw = [config?.limits?.max_mockups, config?.mockup_limit, config?.max_mockups].find(
+    (v) => typeof v === "number" && Number.isFinite(v) || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))),
+  );
+  const n = raw == null ? DEFAULT_MOCKUP_LIMIT : Math.floor(Number(raw));
+  return Math.min(12, Math.max(1, n));
+}
+
+/** Save-payload mockups from the user's selection: only selected captures' assets, in pick order (first = primary). */
+export function selectedMockups<T>(assets: T[], selected: number[]): T[] {
+  return selected.map((i) => assets[i]).filter((a): a is T => a !== undefined);
+}
 
 const DEFAULT_UPLOAD = {
   maxBytes: 20 * 1024 * 1024,
@@ -557,7 +587,7 @@ export function mapStudioConfig(raw: RawStudioConfig): ProductConfig {
       ? defaultRef
       : (printMethods.find((m) => firstZone?.allowedMethods.includes(m.id))?.id ?? printMethods[0]?.id ?? "");
   const defaultColor = colors.find((c) => c.id === raw.default_color_id && c.inStock) ?? colors.find((c) => c.inStock) ?? colors[0];
-  const shots = raw.capture?.shots?.length ? raw.capture.shots : DEFAULT_SHOTS;
+  const shots = resolveCaptureShots(raw.capture?.shots);
 
   return {
     id: raw.id,
@@ -598,6 +628,7 @@ export function mapStudioConfig(raw: RawStudioConfig): ProductConfig {
       },
     },
     capture: { shots: shots.map((s) => ({ angle: s.angle, position: s.position })) },
+    mockupLimit: resolveMockupLimit(raw),
     userTier: raw.user_tier,
     initialLayers: raw.initial_layers.map((l) => mapLayer(l, fonts)),
     derivedFromPublishedProductId: raw.derived_from_published_product_id ?? null,
@@ -760,7 +791,7 @@ export function buildSaveDesignBody(opts: {
   zoneMethods?: Record<string, string>;
   layers: Layer[];
   bgColor: string | null;
-  mockups: { assetId: string; angle: CaptureAngle }[];
+  mockups: { assetId: string; angle: CaptureAngle; zoneId?: string }[];
   derivedFrom: string | null;
   estimate: number;
   now?: Date;
@@ -804,6 +835,7 @@ export function buildSaveDesignBody(opts: {
     mockups: opts.mockups.map((m, i) => ({
       asset_id: m.assetId,
       angle: m.angle,
+      ...(m.zoneId ? { zone_id: m.zoneId } : {}),
       is_primary: i === 0,
       display_order: i,
     })),

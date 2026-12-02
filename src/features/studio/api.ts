@@ -68,13 +68,13 @@ export async function uploadArtworkFile(file: File) {
 /** Removes one of the caller's own uploads from their library (`409` while a design uses it). */
 export const deleteOwnUpload = deleteAsset;
 
-/** Uploads each captured angle as a `design_mockup` asset (in parallel). */
-export async function uploadMockups(shots: MockupCapture[]): Promise<{ assetId: string; angle: CaptureAngle }[]> {
+/** Uploads each given capture as a `design_mockup` asset (in parallel). */
+export async function uploadMockups(shots: MockupCapture[]): Promise<{ assetId: string; angle: CaptureAngle; zoneId?: string }[]> {
   return Promise.all(
     shots.map(async (s) => {
       const blob = await (await fetch(s.dataUrl)).blob();
       const asset = await uploadAsset(blob, "design_mockup");
-      return { assetId: asset.id, angle: s.angle };
+      return { assetId: asset.id, angle: s.angle, ...(s.zoneId ? { zoneId: s.zoneId } : {}) };
     }),
   );
 }

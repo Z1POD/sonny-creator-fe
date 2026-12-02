@@ -8,22 +8,28 @@ const z = (id: string, rotation: [number, number, number]) => ({
 });
 const product = {
   camera: { target: [0, 0, 0], position: [0, 0.05, 1.7] },
-  capture: { shots: [{ angle: "front", position: [0, 0.05, 1.6] }] },
+  capture: { shots: [{ angle: "front", position: [0, 0.05, 1.4] }] },
   printZones: [z("front", [0, 0, 0]), z("back", [0, Math.PI, 0]), z("sleeve", [0, Math.PI / 2, 0])],
 } as unknown as ProductConfig;
 const layer = (zoneId: string, visible = true) => ({ id: zoneId, zoneId, visible }) as Layer;
+const angles = (s: { angle: string }[]) => s.map((x) => x.angle);
 
 describe("planMockupShots", () => {
-  it("captures only printed zones plus a detail shot", () => {
-    expect(planMockupShots(product, [layer("front")]).map((s) => s.angle)).toEqual(["front", "detail"]);
+  it("always captures five body angles, config positions winning and defaults filling the rest", () => {
+    const shots = planMockupShots(product, []);
+    expect(angles(shots)).toEqual(["front", "back", "left", "right", "three_quarter"]);
+    expect(shots[0]!.position[2]).toBe(1.4);
+    expect(shots[1]!.position[2]).toBeLessThan(-1);
   });
-  it("puts front first and skips hidden layers", () => {
-    expect(planMockupShots(product, [layer("back"), layer("front"), layer("sleeve", false)]).map((s) => s.angle)).toEqual(["front", "back", "detail"]);
+  it("adds one zone close-up per zone with visible artwork", () => {
+    const shots = planMockupShots(product, [layer("front"), layer("back"), layer("sleeve", false)]);
+    expect(angles(shots)).toEqual(["front", "back", "left", "right", "three_quarter", "zone", "zone"]);
+    expect(shots.filter((s) => s.zoneId).map((s) => s.zoneId)).toEqual(["front", "back"]);
   });
-  it("back-only design starts with the back", () => {
-    const [first, detail] = planMockupShots(product, [layer("back")]);
-    expect(first!.angle).toBe("back");
-    expect(first!.position[2]).toBeLessThan(-1);
-    expect(detail!.position[2]).toBeLessThan(-0.5);
+  it("frames the close-up on the zone, from its facing side", () => {
+    const back = planMockupShots(product, [layer("back")]).find((s) => s.zoneId === "back")!;
+    expect(back.zoneName).toBe("back");
+    expect(back.lookAt).toEqual([0, 0, 0.15]);
+    expect(back.position[2]).toBeLessThan(0);
   });
 });

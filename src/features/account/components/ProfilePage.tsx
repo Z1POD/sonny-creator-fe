@@ -1,12 +1,12 @@
 // src/features/account/components/ProfilePage.tsx
 //
-// Account management: details, currency, notification preferences, saved addresses, recent orders.
+// Account management: details, currency, notification preferences, saved addresses.
 
 "use client";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, Loader2, LogOut, MapPin, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Loader2, LogOut, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -18,8 +18,6 @@ import { useAuthStore } from "@/features/auth/store";
 import { useTelegram } from "@/shared/hooks/use-telegram";
 import { UserAvatar } from "@/shared/components/UserAvatar";
 import { authApi } from "@/features/auth/api";
-import { ordersQuery } from "@/features/orders/queries";
-import { ORDER_STATUS_LABEL } from "@/features/orders/api";
 import { accountApi, type Address, type AddressInput } from "../api";
 import { accountKeys, addressesQuery, currenciesQuery } from "../queries";
 import { NotificationPrefsCard } from "./NotificationPrefsCard";
@@ -51,7 +49,6 @@ export function ProfilePage() {
 
   const { data: currencies } = useQuery(currenciesQuery());
   const { data: addresses, isLoading: addrLoading, error: addrError, refetch: refetchAddr } = useQuery(addressesQuery());
-  const { data: recent } = useQuery(ordersQuery({ page: 1, page_size: 3 }));
 
   /* ── details ── */
   const [fullName, setFullName] = useState("");
@@ -308,35 +305,6 @@ export function ProfilePage() {
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      {/* Orders */}
-      <Section
-        title="Order history"
-        action={
-          <Link to="/orders" className="flex items-center text-xs font-medium text-primary-ink">
-            View all <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
-        }
-      >
-        {!recent?.data.length ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">You haven't placed any orders yet.</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {recent.data.map((o) => (
-              <li key={o.id}>
-                <Link to="/orders" search={{ order: o.id }} className="flex items-center gap-3 py-3">
-                  <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{o.order_number}</p>
-                    <p className="text-xs text-muted-foreground">{ORDER_STATUS_LABEL[o.status]} · {formatDate(o.created_at)}</p>
-                  </div>
-                  <span className="text-sm font-semibold">{o.currency_symbol} {o.total}</span>
-                </Link>
               </li>
             ))}
           </ul>

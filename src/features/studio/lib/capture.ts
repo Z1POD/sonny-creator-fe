@@ -1,6 +1,13 @@
 import type { CaptureAngle, MockupCapture, Vec3 } from "../types";
 
-export interface CaptureRequest { angle: CaptureAngle; position: Vec3 }
+export interface CaptureRequest {
+  angle: CaptureAngle;
+  position: Vec3;
+  /** Point the camera looks at (defaults to the model target); close-ups aim at their print zone. */
+  lookAt?: Vec3;
+  zoneId?: string;
+  zoneName?: string;
+}
 type CaptureFn = (shots: CaptureRequest[]) => Promise<MockupCapture[]>;
 
 let registered: CaptureFn | null = null;

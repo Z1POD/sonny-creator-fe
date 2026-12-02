@@ -237,6 +237,8 @@ export interface ProductConfig {
   pricing: PricingConfig;
   editor: EditorConfig;
   capture: { shots: CaptureShot[] };
+  /** Max mockups the creator may publish (backend limit, default 5). */
+  mockupLimit: number;
   userTier: UserTier;
   initialLayers: Layer[];
   /** Set when the session was opened from a published design ("Personalize this design"). */
@@ -252,10 +254,14 @@ export interface ProductSummary {
   available: boolean;
 }
 
-export type CaptureAngle = "front" | "back" | "left" | "right" | "detail";
+/** Body angles, plus `zone` close-ups of one print zone (`detail` is the legacy close-up). */
+export type CaptureAngle = "front" | "back" | "left" | "right" | "three_quarter" | "zone" | "detail";
 
 export interface MockupCapture {
   angle: CaptureAngle;
+  /** Set on `zone` close-ups. */
+  zoneId?: string;
+  zoneName?: string;
   dataUrl: string;
 }
 

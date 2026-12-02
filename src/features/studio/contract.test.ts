@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { RAW_ARTWORK_PAGE, RAW_DERIVED_LAYERS, RAW_SAVE_RESPONSE, RAW_STUDIO_CONFIG } from "./__fixtures__/studio-api.fixtures";
 import {
   buildSaveDesignBody,
+  resolveMockupLimit,
+  selectedMockups,
   estimatePrice,
   mapArtworkItem,
   mapSaveResponse,
@@ -200,5 +202,37 @@ describe("optional scene rotation + model material", () => {
     expect(cfg.rotation).toBeUndefined();
     expect(cfg.model.material).toBeUndefined();
     expect(cfg.camera.minPolarAngle).toBeUndefined();
+  });
+});
+
+describe("resolveMockupLimit / selection", () => {
+  it("defaults to 5, reads known fields and clamps to 1..12", () => {
+    expect(resolveMockupLimit({})).toBe(5);
+    expect(resolveMockupLimit(null)).toBe(5);
+    expect(resolveMockupLimit({ limits: { max_mockups: 3 } })).toBe(3);
+    expect(resolveMockupLimit({ mockup_limit: 10 })).toBe(10);
+    expect(resolveMockupLimit({ max_mockups: 1 })).toBe(1);
+    expect(resolveMockupLimit({ max_mockups: 0 })).toBe(1);
+    expect(resolveMockupLimit({ max_mockups: 99 })).toBe(12);
+    expect(resolveMockupLimit({ max_mockups: "abc" })).toBe(5);
+  });
+  it("selectedMockups keeps only picked assets in pick order", () => {
+    const assets = [{ assetId: "a" }, { assetId: "b" }, { assetId: "c" }, { assetId: "d" }];
+    expect(selectedMockups(assets, [2, 0]).map((a) => a.assetId)).toEqual(["c", "a"]);
+  });
+});
+
+describe("selection payload", () => {
+  it("sends only selected assets, first pick = primary, with the background colour", () => {
+    const uploaded = [{ assetId: "m0", angle: "front" as const }, { assetId: "m1", angle: "back" as const }, { assetId: "m2", angle: "zone" as const, zoneId: "front" }];
+    const body = buildSaveDesignBody({
+      product, colorId: "navy", printMethodId: "dtg", layers: product.initialLayers, bgColor: "#101014",
+      mockups: selectedMockups(uploaded, [2, 0]), derivedFrom: null, estimate: 1,
+    });
+    expect(body.mockups).toEqual([
+      { asset_id: "m2", angle: "zone", zone_id: "front", is_primary: true, display_order: 0 },
+      { asset_id: "m0", angle: "front", is_primary: false, display_order: 1 },
+    ]);
+    expect(body.background_color).toBe("#101014");
   });
 });

@@ -28,7 +28,7 @@ import { useTheme } from "@/shared/stores/theme-store";
 import { useConfirm } from "@/shared/components/ConfirmModal";
 import { useArtworkUpload } from "../hooks/useArtworkUpload";
 import { studioApi, uploadMockups } from "../api";
-import { DEFAULT_STUDIO_BACKGROUND, buildSaveDesignBody, estimatePrice, validateForSave } from "../contract";
+import { DEFAULT_STUDIO_BACKGROUND, buildSaveDesignBody, estimatePrice, selectedMockups, validateForSave } from "../contract";
 import { captureMockups } from "../lib/capture";
 import { planMockupShots } from "../lib/capture-plan";
 import { resolveAllZoneMethods } from "../lib/zone-method";
@@ -43,7 +43,7 @@ import { AdjustSheet } from "./AdjustSheet";
 const SAVE_STEPS: { id: NonNullable<ReturnType<typeof useStudio.getState>["saveStep"]>; label: string }[] = [
   { id: "validate", label: "Checking your design" },
   { id: "capture", label: "Capturing mockups" },
-  { id: "upload", label: "Uploading mockups" },
+  { id: "upload", label: "Uploading selected mockups" },
   { id: "save", label: "Saving design" },
 ];
 
@@ -320,49 +320,104 @@ function SaveDialog({
   open,
   onOpenChange,
   captures,
+  limit,
   result,
+  saving,
+  onConfirm,
   onReview,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   captures: MockupCapture[];
+  limit: number;
   result: SaveDesignResult | null;
+  saving: boolean;
+  /** Called with the selected capture indices, in pick order (first = cover / primary). */
+  onConfirm: (selected: number[]) => void;
   onReview: () => void;
 }) {
+  const [selected, setSelected] = useState<number[]>([]);
+  // A fresh capture run starts with nothing selected.
+  useEffect(() => setSelected([]), [captures]);
+  const max = Math.min(limit, captures.length);
+  const full = selected.length >= max;
+  const toggle = (i: number) =>
+    setSelected((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : cur.length >= max ? cur : [...cur, i]));
+  const label = (c: MockupCapture) => (c.angle === "zone" ? (c.zoneName ?? "Close-up") : c.angle === "three_quarter" ? "3/4 view" : c.angle);
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[50dvh] max-w-2xl overflow-y-auto rounded-[28px] border-border bg-background p-0 sm:rounded-[28px] md:max-h-[calc(100dvh-40px)]">
+    <Dialog open={open} onOpenChange={(o) => (saving ? undefined : onOpenChange(o))}>
+      <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto rounded-[28px] border-border bg-background p-0 sm:rounded-[28px] md:max-h-[calc(100dvh-40px)]">
         <div className="p-6 pb-3">
           <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-success text-primary-foreground">
             <Check className="h-5 w-5" />
           </div>
-          <DialogTitle className="text-[22px] font-semibold tracking-tight">Draft saved</DialogTitle>
+          <DialogTitle className="text-[22px] font-semibold tracking-tight">{result ? "Draft saved" : "Choose your mockups"}</DialogTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            {captures.length} mockups captured
-            {result && (
+            {result ? (
               <>
-                {" "}
-                · {result.currencySymbol}
+                {result.mockups.length || selected.length} mockups saved · {result.currencySymbol}
                 {result.pricing.unitPrice.toFixed(2)} cost per item
+              </>
+            ) : (
+              <>
+                Tap up to {max} to show on your listing. The first one you pick is the cover.{" "}
+                <span className="font-semibold text-foreground">
+                  Selected {selected.length} of {max}
+                </span>
               </>
             )}
           </p>
         </div>
-        <div className="no-scrollbar flex gap-3 overflow-x-auto px-6 pb-2">
-          {captures.map((c) => (
-            <figure key={c.angle} className="shrink-0">
-              <img src={c.dataUrl} alt={`${c.angle} mockup`} className="studio-stage h-40 w-32 rounded-[16px] border border-border object-cover" />
-              <figcaption className="mt-1.5 text-center text-[11px] font-medium capitalize text-muted-foreground">{c.angle}</figcaption>
-            </figure>
-          ))}
+        <div className="grid grid-cols-2 gap-3 px-6 pb-2 sm:grid-cols-3">
+          {captures.map((c, i) => {
+            const pos = selected.indexOf(i);
+            const on = pos >= 0;
+            const disabled = !!result || saving || (!on && full);
+            return (
+              <button
+                key={`${c.angle}-${c.zoneId ?? ""}-${i}`}
+                type="button"
+                aria-pressed={on}
+                disabled={disabled}
+                onClick={() => toggle(i)}
+                className={`relative text-left transition-opacity ${on ? "" : selected.length > 0 ? "opacity-50" : ""} ${!on && full ? "cursor-not-allowed opacity-30" : ""}`}
+              >
+                <img
+                  src={c.dataUrl}
+                  alt={`${label(c)} mockup`}
+                  className={`studio-stage aspect-square w-full rounded-[16px] border-2 object-cover ${on ? "border-primary" : "border-border"}`}
+                />
+                {on && (
+                  <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                {pos === 0 && (
+                  <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Cover</span>
+                )}
+                <span className="mt-1.5 block text-center text-[11px] font-medium capitalize text-muted-foreground">{label(c)}</span>
+              </button>
+            );
+          })}
         </div>
         <div className="flex gap-2 p-6 pt-4">
-          <button onClick={() => onOpenChange(false)} className="h-11 flex-1 rounded-full bg-muted text-[14px] font-medium text-foreground">
+          <button disabled={saving} onClick={() => onOpenChange(false)} className="h-11 flex-1 rounded-full bg-muted text-[14px] font-medium text-foreground disabled:opacity-50">
             Keep editing
           </button>
-          <button onClick={onReview} className="h-11 flex-1 rounded-full bg-primary text-[14px] font-semibold text-primary-foreground">
-            Review &amp; publish
-          </button>
+          {result ? (
+            <button onClick={onReview} className="h-11 flex-1 rounded-full bg-primary text-[14px] font-semibold text-primary-foreground">
+              Review &amp; publish
+            </button>
+          ) : (
+            <button
+              disabled={selected.length === 0 || saving}
+              onClick={() => onConfirm(selected)}
+              className="h-11 flex-1 rounded-full bg-primary text-[14px] font-semibold text-primary-foreground disabled:opacity-40"
+            >
+              Save draft{selected.length > 0 ? ` (${selected.length})` : ""}
+            </button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -393,6 +448,7 @@ export function StudioPage() {
   const panel = useStudio((s) => s.panel);
   const bgColor = useStudio((s) => s.bgColor);
   const saveStep = useStudio((s) => s.saveStep);
+  const saving = useStudio((s) => s.saving);
   const modelLoading = useStudio((s) => s.modelLoading);
   const canvasError = useStudio((s) => s.canvasError);
   const saveIndex = SAVE_STEPS.findIndex((st) => st.id === saveStep);
@@ -511,8 +567,27 @@ export function StudioPage() {
       await new Promise((r) => setTimeout(r, 60));
       const shots = await captureMockups(planMockupShots(s.product, s.layers));
       if (shots.length === 0) throw new Error("Couldn't capture the preview");
-      s.setSaveStep("upload");
-      const uploaded = await uploadMockups(shots);
+      // Capture only: the user picks which mockups to keep in the dialog, and only those are uploaded.
+      setResult(null);
+      setCaptures(shots);
+      setSavedOpen(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't capture the preview");
+    } finally {
+      useStudio.getState().setSaving(false);
+      useStudio.getState().setSaveStep(null);
+    }
+  }
+
+  /** Uploads the selected captures (first = primary) and saves the design. Failures keep the dialog open for a retry. */
+  async function handleConfirm(selected: number[]) {
+    const s = useStudio.getState();
+    if (!s.product || s.saving || selected.length === 0) return;
+    const picked = selectedMockups(captures, selected);
+    s.setSaving(true);
+    s.setSaveStep("upload");
+    try {
+      const uploaded = await uploadMockups(picked);
       s.setSaveStep("save");
       const printed = new Set(s.layers.filter((l) => l.visible).map((l) => l.zoneId)).size;
       const delta = s.product.printMethods.find((m) => m.id === s.printMethod)?.priceDelta ?? 0;
@@ -522,7 +597,7 @@ export function StudioPage() {
         printMethodId: s.printMethod,
         zoneMethods: resolveAllZoneMethods(s.product, s.zoneMethods, s.printMethod),
         layers: s.layers,
-        bgColor: useStudio.getState().bgColor,
+        bgColor: useStudio.getState().bgColor ?? s.product?.background ?? DEFAULT_STUDIO_BACKGROUND,
         mockups: uploaded,
         derivedFrom: null,
         estimate: estimatePrice(s.product, delta, printed),
@@ -533,15 +608,13 @@ export function StudioPage() {
       });
       const res = await studioApi.saveDesign(body, s.designId);
       s.setDesignId(res.designId);
-      setCaptures(shots);
       setResult(res);
-      setSavedOpen(true);
     } catch (e) {
       // Frozen design (under review / published / archived): offer the copy flow instead of a dead end.
       if (e instanceof ApiError && e.fields?.design) {
         toast.error(e.fields.design, {
           duration: 12000,
-          action: { label: "Save as new copy", onClick: () => { useStudio.getState().setDesignId(null); void handleSave(); } },
+          action: { label: "Save as new copy", onClick: () => { useStudio.getState().setDesignId(null); void handleConfirm(selected); } },
         });
         return;
       }
@@ -630,7 +703,7 @@ export function StudioPage() {
               <PreviewDock />
             </div>
           )}
-          <SaveDialog open={savedOpen} onOpenChange={setSavedOpen} captures={captures} result={result} onReview={handleReview} />
+          <SaveDialog open={savedOpen} onOpenChange={setSavedOpen} captures={captures} limit={product.mockupLimit} result={result} saving={saving} onConfirm={(sel) => void handleConfirm(sel)} onReview={handleReview} />
           {confirmModal}
           {saveStep && (
             <StudioOverlay
