@@ -723,7 +723,10 @@ export function StudioPage() {
               title="3D preview unavailable"
               detail={canvasError}
               onRetry={() => window.location.reload()}
+              onSecondary={goBack}
               retryLabel="Reload studio"
+              secondaryLabel="Go Back"
+
             />
           )}
           {dragging && !saveStep && (
