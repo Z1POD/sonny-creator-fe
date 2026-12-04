@@ -12,8 +12,8 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const ACCOUNT_NAV = [{ to: "/analytics", label: "Analytics", icon: BarChart3 }] as const;
 
-// Link to the separate buyer/marketplace app (optional — set VITE_BUYER_APP_URL).
-const BUYER_APP_URL = (import.meta.env.VITE_BUYER_APP_URL as string | undefined) || "";
+// Link to the separate buyer/marketplace app (optional — set VITE_MARKET_APP_URL).
+const BUYER_APP_URL = (import.meta.env.VITE_MARKET_APP_URL as string | undefined) || "";
 
 interface UserMenuProps {
   anchor?: "header" | "tab";

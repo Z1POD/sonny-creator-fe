@@ -19,7 +19,7 @@ export function LoginCard({ redirectTo = "/designs" }: { redirectTo?: string }) 
   const { tgLoading } = useTelegramAutoLogin({ redirectTo });
   const otp = useOtpLogin(redirectTo);
   const miniAppUrl = getMiniAppUrl();
-  const buyerUrl = (import.meta.env.VITE_BUYER_APP_URL as string | undefined) || null;
+  const buyerUrl = (import.meta.env.VITE_MARKET_APP_URL as string | undefined) || null;
   const otpInputRef = useRef<HTMLInputElement>(null);
 
   // Auto-submit as soon as the last digit is entered (verify clears the code on failure, so it can't loop).
