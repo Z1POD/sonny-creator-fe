@@ -9,6 +9,7 @@ import {
   mapSaveResponse,
   mapStudioConfig,
   pickDefaultVariant,
+  repairZonePose,
   validateForSave,
 } from "./contract";
 import type { ImageLayer } from "./types";
@@ -224,15 +225,29 @@ describe("resolveMockupLimit / selection", () => {
 
 describe("selection payload", () => {
   it("sends only selected assets, first pick = primary, with the background colour", () => {
-    const uploaded = [{ assetId: "m0", angle: "front" as const }, { assetId: "m1", angle: "back" as const }, { assetId: "m2", angle: "zone" as const, zoneId: "front" }];
+    const uploaded = [{ assetId: "m0", angle: "front" as const }, { assetId: "m1", angle: "back" as const }, { assetId: "m2", angle: "detail" as const, zoneId: "front" }];
     const body = buildSaveDesignBody({
       product, colorId: "navy", printMethodId: "dtg", layers: product.initialLayers, bgColor: "#101014",
       mockups: selectedMockups(uploaded, [2, 0]), derivedFrom: null, estimate: 1,
     });
     expect(body.mockups).toEqual([
-      { asset_id: "m2", angle: "zone", zone_id: "front", is_primary: true, display_order: 0 },
+      { asset_id: "m2", angle: "detail", is_primary: true, display_order: 0 },
       { asset_id: "m0", angle: "front", is_primary: false, display_order: 1 },
     ]);
     expect(body.background_color).toBe("#101014");
+  });
+});
+
+describe("repairZonePose", () => {
+  it("mirrors a back zone that carries the front's pose", () => {
+    const r = repairZonePose({ code: "back", id: "b", label: "Full Back", kind: "decal", position: [0, 0.04, 0.15], rotation: [0, 0, 0] });
+    expect(r.position).toEqual([0, 0.04, -0.15]);
+    expect(r.rotation[1]).toBeCloseTo(Math.PI);
+  });
+  it("leaves correct poses and front zones alone", () => {
+    const back = { code: "back", id: "b", label: "Back", kind: "decal", position: [0, 0.04, -0.15] as [number, number, number], rotation: [0, Math.PI, 0] as [number, number, number] };
+    expect(repairZonePose(back)).toEqual({ position: back.position, rotation: back.rotation });
+    const front = { code: "front", id: "f", label: "Front Chest", kind: "decal", position: [0, 0.04, 0.15] as [number, number, number], rotation: [0, 0, 0] as [number, number, number] };
+    expect(repairZonePose(front).position).toEqual(front.position);
   });
 });

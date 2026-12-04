@@ -255,7 +255,7 @@ export interface ProductSummary {
 }
 
 /** Body angles, plus `zone` close-ups of one print zone (`detail` is the legacy close-up). */
-export type CaptureAngle = "front" | "back" | "left" | "right" | "three_quarter" | "zone" | "detail";
+export type CaptureAngle = "front" | "back" | "left" | "right" | "three_quarter" | "detail";
 
 export interface MockupCapture {
   angle: CaptureAngle;

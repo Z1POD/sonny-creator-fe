@@ -343,12 +343,12 @@ function SaveDialog({
   const full = selected.length >= max;
   const toggle = (i: number) =>
     setSelected((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : cur.length >= max ? cur : [...cur, i]));
-  const label = (c: MockupCapture) => (c.angle === "zone" ? (c.zoneName ?? "Close-up") : c.angle === "three_quarter" ? "3/4 view" : c.angle);
+  const label = (c: MockupCapture) => (c.angle === "detail" ? (c.zoneName ?? "Close-up") : c.angle === "three_quarter" ? "3/4 view" : c.angle);
 
   return (
     <Dialog open={open} onOpenChange={(o) => (saving ? undefined : onOpenChange(o))}>
-      <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto rounded-[28px] border-border bg-background p-0 sm:rounded-[28px] md:max-h-[calc(100dvh-40px)]">
-        <div className="p-6 pb-3">
+      <DialogContent className="!flex max-h-[88dvh] max-w-2xl md:h-[min(860px,calc(100dvh-48px))] md:max-w-5xl lg:max-w-6xl !flex-col gap-0 overflow-hidden rounded-[28px] border-border bg-background p-0 sm:rounded-[28px] md:max-h-[calc(100dvh-40px)]">
+        <div className="shrink-0 p-6 pb-3">
           <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-success text-primary-foreground">
             <Check className="h-5 w-5" />
           </div>
@@ -369,7 +369,7 @@ function SaveDialog({
             )}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-3 px-6 pb-2 sm:grid-cols-3">
+        <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto overscroll-contain px-6 pb-4 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5">
           {captures.map((c, i) => {
             const pos = selected.indexOf(i);
             const on = pos >= 0;
@@ -386,7 +386,7 @@ function SaveDialog({
                 <img
                   src={c.dataUrl}
                   alt={`${label(c)} mockup`}
-                  className={`studio-stage aspect-square w-full rounded-[16px] border-2 object-cover ${on ? "border-primary" : "border-border"}`}
+                  className={`studio-stage aspect-square w-full rounded-[16px] border-2 object-contain ${on ? "border-primary" : "border-border"}`}
                 />
                 {on && (
                   <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -401,7 +401,7 @@ function SaveDialog({
             );
           })}
         </div>
-        <div className="flex gap-2 p-6 pt-4">
+        <div className="flex shrink-0 gap-2 border-t border-border bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6">
           <button disabled={saving} onClick={() => onOpenChange(false)} className="h-11 flex-1 rounded-full bg-muted text-[14px] font-medium text-foreground disabled:opacity-50">
             Keep editing
           </button>
@@ -554,7 +554,6 @@ export function StudioPage() {
     const s = useStudio.getState();
     if (!s.product || s.saving) return;
     s.setSaving(true);
-    s.setSaveStep("validate");
     try {
       const problem = validateForSave({ product: s.product, layers: s.layers, printMethodId: s.printMethod, zoneMethods: resolveAllZoneMethods(s.product, s.zoneMethods, s.printMethod) });
       if (problem) {
@@ -563,7 +562,6 @@ export function StudioPage() {
       }
       // Hide the selection frame so it never ends up in a mockup.
       s.select(null);
-      s.setSaveStep("capture");
       await new Promise((r) => setTimeout(r, 60));
       const shots = await captureMockups(planMockupShots(s.product, s.layers));
       if (shots.length === 0) throw new Error("Couldn't capture the preview");
@@ -608,7 +606,10 @@ export function StudioPage() {
       });
       const res = await studioApi.saveDesign(body, s.designId);
       s.setDesignId(res.designId);
+      // Saved: continue straight to Publish & Review on the Designs screen (no extra step in the studio).
+      setSavedOpen(false);
       setResult(res);
+      void navigate({ to: "/designs", search: { review: res.designId } });
     } catch (e) {
       // Frozen design (under review / published / archived): offer the copy flow instead of a dead end.
       if (e instanceof ApiError && e.fields?.design) {

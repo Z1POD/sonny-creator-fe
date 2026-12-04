@@ -18,12 +18,13 @@ describe("planMockupShots", () => {
   it("always captures five body angles, config positions winning and defaults filling the rest", () => {
     const shots = planMockupShots(product, []);
     expect(angles(shots)).toEqual(["front", "back", "left", "right", "three_quarter"]);
-    expect(shots[0]!.position[2]).toBe(1.4);
+    // Config asked for 1.4 (closer than the studio framing of 1.7): kept in direction, pulled back so the model is not cropped.
+    expect(shots[0]!.position[2]).toBeCloseTo(1.7, 3);
     expect(shots[1]!.position[2]).toBeLessThan(-1);
   });
   it("adds one zone close-up per zone with visible artwork", () => {
     const shots = planMockupShots(product, [layer("front"), layer("back"), layer("sleeve", false)]);
-    expect(angles(shots)).toEqual(["front", "back", "left", "right", "three_quarter", "zone", "zone"]);
+    expect(angles(shots)).toEqual(["front", "back", "left", "right", "three_quarter", "detail", "detail"]);
     expect(shots.filter((s) => s.zoneId).map((s) => s.zoneId)).toEqual(["front", "back"]);
   });
   it("frames the close-up on the zone, from its facing side", () => {

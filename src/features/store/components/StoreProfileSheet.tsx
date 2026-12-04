@@ -78,7 +78,7 @@ export function StoreProfileSheet({ open, onOpenChange }: { open: boolean; onOpe
   const upload = async (kind: "logo" | "banner", file: File) => {
     setUploading(kind);
     try {
-      const a = await uploadAsset(file, kind === "logo" ? "product_thumbnail" : "store_banner");
+      const a = await uploadAsset(file, kind === "logo" ? "store_logo" : "store_banner");
       const v = { id: a.id, url: a.secure_url };
       if (kind === "logo") { setLogo(v); setRemoveLogo(false); } else { setBanner(v); setRemoveBanner(false); }
     } catch (e) {

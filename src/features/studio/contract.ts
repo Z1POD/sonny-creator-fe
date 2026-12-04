@@ -307,6 +307,7 @@ export interface RawSaveDesignResponse {
 /** Canvas colour used when the backend sends none. Independent of the light / dark UI theme. */
 export const DEFAULT_STUDIO_BACKGROUND = "#e4e7ec";
 
+/** Body angles. Close shots use the backend's `detail` angle (one per printed zone). More angles can be added from the admin. */
 export const BODY_ANGLES = ["front", "back", "left", "right", "three_quarter"] as const;
 
 export const DEFAULT_SHOTS: CaptureShot[] = [
@@ -317,7 +318,7 @@ export const DEFAULT_SHOTS: CaptureShot[] = [
   { angle: "three_quarter", position: [1.1, 0.12, 1.2] },
 ];
 
-/** The five body angles: positions from the product config when present, defaults for any that are missing. */
+/** The body angles: positions from the product config when present, defaults for any that are missing. */
 export function resolveCaptureShots(configured: { angle: CaptureAngle; position: Vec3 }[] | undefined | null): CaptureShot[] {
   return BODY_ANGLES.map((angle) => {
     const hit = configured?.find((s) => s.angle === angle);
@@ -397,7 +398,23 @@ function zoneSize(z: RawPrintZone): [number, number] {
   return w > 0 && h > 0 ? [w * UNITS_PER_CM, h * UNITS_PER_CM] : z.size;
 }
 
+/**
+ * Catalog data repair: a zone named "back"/"rear" that still carries the FRONT's pose (identity rotation, anchor on the
+ * +Z side) would project its artwork onto the front of the garment. Mirror it to the back: z → -z, rotate π about Y.
+ * (Backend should send the real pose: position [x, y, -z], rotation [0, π, 0], camera_position [0, y, -dist].)
+ * Left/right zones are NOT guessed — their anchor depends on the model.
+ */
+export function repairZonePose(z: { code?: string | null; id: string; label: string; position: Vec3; rotation: Vec3; kind: string }): { position: Vec3; rotation: Vec3 } {
+  const identity = z.rotation.every((r) => Math.abs(r) < 1e-3);
+  const name = `${z.code ?? ""} ${z.label}`.toLowerCase();
+  if (z.kind !== "wrap" && identity && /\b(back|rear)\b/.test(name) && z.position[2] > 0.05) {
+    return { position: [z.position[0], z.position[1], -z.position[2]], rotation: [0, Math.PI, 0] };
+  }
+  return { position: z.position, rotation: z.rotation };
+}
+
 export function mapZone(z: RawPrintZone): PrintZone {
+  const pose = repairZonePose({ ...z, rotation: z.rotation ?? [0, 0, 0] });
   return {
     // The save body and layers address a zone by its id (the printable area's UUID); `code` is only a readable hint.
     id: z.id,
@@ -406,8 +423,8 @@ export function mapZone(z: RawPrintZone): PrintZone {
     kind: z.kind,
     ...(z.mesh_node ? { meshNode: z.mesh_node } : {}),
     ...(z.projection_depth != null ? { projectionDepth: z.projection_depth } : {}),
-    position: z.position,
-    rotation: z.rotation,
+    position: pose.position,
+    rotation: z.rotation ? pose.rotation : pose.rotation,
     size: zoneSize(z),
     printAreaCm: z.print_area_cm,
     cameraPosition: z.camera_position,
@@ -835,7 +852,6 @@ export function buildSaveDesignBody(opts: {
     mockups: opts.mockups.map((m, i) => ({
       asset_id: m.assetId,
       angle: m.angle,
-      ...(m.zoneId ? { zone_id: m.zoneId } : {}),
       is_primary: i === 0,
       display_order: i,
     })),

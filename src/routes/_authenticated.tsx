@@ -65,7 +65,7 @@ function AuthenticatedLayout() {
           <img
             src="/apple-touch-icon.png"
             alt="App logo"
-            className="h-14 w-14 rounded-2xl object-contain"
+            className="h-14 w-14 rounded-3xl object-contain"
           />
           <BrandLoader size="md" />
         </div>
