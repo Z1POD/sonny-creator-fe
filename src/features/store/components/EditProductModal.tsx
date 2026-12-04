@@ -671,9 +671,6 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
                   </ul>
                 )}
                 <div className="flex gap-2">
-                  <Button variant="outline" className="flex-1" onClick={handleClose} disabled={mutation.isPending}>
-                    Cancel
-                  </Button>
                   <Button
                     variant={isDraft ? "outline" : "default"}
                     className="flex-1"
