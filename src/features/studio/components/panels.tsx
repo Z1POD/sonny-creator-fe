@@ -33,6 +33,7 @@ import { DEFAULT_STUDIO_BACKGROUND, layerRestriction, tierAllows } from "../cont
 import { studioArtworkQuery } from "../queries";
 import { resolveZoneMethod } from "../lib/zone-method";
 import { useArtworkUpload } from "../hooks/useArtworkUpload";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { dropRecent, loadRecent, newestFirst, pushRecent } from "../lib/recent-artwork";
 import { selectSelectedLayer, useStudio } from "../store";
 import type { ArtworkItem, Layer, TextLayer } from "../types";
@@ -113,6 +114,7 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
   const { accepted, maxBytes } = { accepted: product.editor.upload.acceptedMimeTypes, maxBytes: product.editor.upload.maxBytes };
   const [confirm, confirmModal] = useConfirm();
   const [recent, setRecent] = useState<ArtworkItem[]>(() => loadRecent());
+  const isMobile = useIsMobile();
 
   const qc = useQueryClient();
   const slug = product.slug;
@@ -143,6 +145,8 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
     if (item.assetId) addImage({ name: item.name, src: item.src, category: "upload", assetId: item.assetId });
     else addImage({ name: item.name, src: item.src, category: item.category as "artwork" | "sticker" | "shape", artworkId: item.id });
     setRecent(pushRecent(item));
+    // Small screens: the panel covers the model, so close it once the artwork is placed.
+    if (isMobile) useStudio.getState().setPanel(null);
   }
 
   /** Only the user's own uploads can be deleted — never platform artwork (library, stickers, shapes, tied art). */

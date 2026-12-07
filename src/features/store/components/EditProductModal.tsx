@@ -37,6 +37,7 @@ import { designKeys } from "@/features/designs/queries";
 import { formatPrice, type CurrencyLike } from "@/lib/format";
 import { useConfirm } from "../../../shared/components/ConfirmModal";
 import { useHasVerifiedStore } from "@/shared/hooks/use-store-access";
+import { useScrollLock } from "@/shared/hooks/use-scroll-lock";
 
 //     Variant matrix                                                            
 
@@ -218,6 +219,7 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
   const qc = useQueryClient();
   const [confirm, ConfirmModal] = useConfirm();
   const hasStore = useHasVerifiedStore();
+  useScrollLock(); // the page behind must not scroll or take taps, like every other sheet
 
   const { data: product, isLoading } = useQuery(storeProductDetailQuery(productId));
 
@@ -400,15 +402,18 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: "100%", opacity: 0 }}
           transition={{ type: "spring", damping: 30, stiffness: 320 }}
-          className="relative z-10 w-full max-h-[90dvh] overflow-hidden rounded-t-3xl border border-border/60 bg-surface shadow-2xl md:w-[720px] md:rounded-3xl md:max-h-[85dvh]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit product"
+          className="relative z-10 flex w-full max-h-[90dvh] flex-col overflow-hidden rounded-t-3xl border border-border/60 bg-surface shadow-2xl md:w-[720px] md:rounded-3xl md:max-h-[85dvh]"
         >
           {/* Mobile drag handle */}
-          <div className="flex justify-center pt-3 pb-1 md:hidden">
+          <div className="flex shrink-0 justify-center pt-3 pb-1 md:hidden">
             <div className="h-1 w-10 rounded-full bg-border" />
           </div>
 
           {/* Header */}
-          <div className="flex items-start justify-between border-b border-border/40 px-5 py-4">
+          <div className="flex shrink-0 items-start justify-between border-b border-border/40 px-5 py-4">
             <div>
               <h2 className="text-base font-semibold">Edit Product</h2>
               {product && (
@@ -432,10 +437,10 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
               Failed to load product.
             </div>
           ) : (
-            <div className="flex flex-col overflow-hidden" style={{ maxHeight: "calc(90dvh - 80px)" }}>
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {/* Tabs */}
               {hasStore && (
-                <div className="flex gap-0 border-b border-border/40 px-5">
+                <div className="flex shrink-0 gap-0 border-b border-border/40 px-5">
                   {(["details", "sell"] as Tab[]).map((t) => (
                     <button
                       key={t}
@@ -453,7 +458,7 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
               )}
 
               {/* Scrollable body */}
-              <div className="flex-1 overflow-y-auto px-5 py-4 no-scrollbar">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 no-scrollbar">
                 <AnimatePresence mode="wait">
                   {tab === "details" && (
                     <motion.div
@@ -584,13 +589,13 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
                       {/* Visibility */}
                       <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-surface-elevated/40 p-3">
                         <div>
-                          <p className="text-sm font-medium">{isPrivate ? "Private" : "Public"}</p>
+                          <p className="text-sm font-medium">Private design</p>
                           <p className="text-xs text-muted-foreground">
                             {isDraft
                               ? isPrivate
-                                ? "Hidden from the market and search. Only people with your share link can view and order it."
-                                : "Listed in the market and search once approved."
-                              : "Visibility can't change after submission. Copy the design to publish it with different visibility."}
+                                ? "On: hidden from the market and search. Only people with your share link can view and order it."
+                                : "Off: public. Listed in the market and search once approved."
+                              : `${isPrivate ? "Private" : "Public"}. Visibility can't change after submission. Copy the design to publish it with different visibility.`}
                           </p>
                         </div>
                         <Switch
@@ -659,7 +664,7 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
               </div>
 
               {/* Footer */}
-              <div className="border-t border-border/40 px-5 py-4">
+              <div className="shrink-0 border-t border-border/40 bg-surface px-5 pt-4 pb-[calc(max(env(safe-area-inset-bottom),var(--tg-safe-area-bottom,0px))+1rem)]">
                 {isDraft && blockers.length > 0 && (
                   <ul className="mb-3 space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-700 dark:text-amber-400">
                     {blockers.map((b) => (
@@ -671,6 +676,12 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
                   </ul>
                 )}
                 <div className="flex gap-2">
+                  {/* With both Save and Submit shown the close button in the header is enough */}
+                  {!(isDraft && hasStore) && (
+                    <Button variant="outline" className="flex-1" onClick={handleClose} disabled={mutation.isPending}>
+                      Cancel
+                    </Button>
+                  )}
                   <Button
                     variant={isDraft ? "outline" : "default"}
                     className="flex-1"

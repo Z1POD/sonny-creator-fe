@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  X, Pencil, Box, Rocket, Trash2, Loader2,
+  X, Pencil, Box, Rocket, Trash2, Loader2, Clock,
   ChevronLeft, ChevronRight, ImageIcon, Archive,
   ChevronDown,
 } from "lucide-react";
@@ -18,7 +18,8 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { designDetailQuery, designKeys } from "../queries";
-import { storeProductApi, getRetailPrice, enabledByColor } from "@/features/store/api";
+import { storeProductApi, enabledByColor } from "@/features/store/api";
+import { useHasVerifiedStore } from "@/shared/hooks/use-store-access";
 import type { ProductListItem } from "@/features/store/api";
 import { useConfirm } from "@/shared/components/ConfirmModal";
 import { DesignLightbox } from "./DesignLightbox";
@@ -100,9 +101,9 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
     onEdit(localDesign!);
   };
 
-  const handle3DCanvas = () => {
+  const handleStudio = () => {
     onClose();
-    navigate({ to: "/studio", search: { blank: localDesign!.blank.slug, design: localDesign!.id, view: "3d" } });
+    navigate({ to: "/studio", search: { blank: localDesign!.blank.slug, design: localDesign!.id } });
   };
 
   // Colours and the sizes the creator currently sells in each.
@@ -115,6 +116,10 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
   const lightboxImages = mockups.map((m) => ({ url: m.url, label: m.angle }));
   const isArchived     = localDesign?.status === "archived";
   const isPublished    = localDesign?.is_published || localDesign?.status === "published";
+  const isPending      = localDesign?.status === "pending_review";
+  const isDraft        = !isPublished && !isPending && !isArchived;
+  const hasStore       = useHasVerifiedStore();
+  const statusLabel    = isPublished ? "Published" : isPending ? "In review" : isArchived ? "Archived" : "Draft";
 
   return (
     <>
@@ -135,9 +140,8 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
                 {localDesign?.title}
               </SheetTitle>
               <SheetDescription className="text-xs text-muted-foreground">
-                {isPublished ? "Published" : isArchived ? "Archived" : "Draft"}
-                {" · "}
-                {localDesign ? getRetailPrice(localDesign) : null}
+                {statusLabel}
+                {detail?.is_private ? " · Private" : ""}
               </SheetDescription>
             </div>
             <button
@@ -160,11 +164,11 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
                     {/* Mockup carousel */}
                     {mockups.length > 0 ? (
                       <div>
-                        <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
+                        <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
                           <img
                             src={mockups[mockupIdx]?.url}
                             alt={mockups[mockupIdx]?.angle ?? "Mockup"}
-                            className="h-full w-full cursor-zoom-in object-cover"
+                            className="h-full w-full cursor-zoom-in object-contain p-2"
                             onClick={() => setLightboxIdx(mockupIdx)}
                           />
                           {mockups[mockupIdx]?.is_primary && (
@@ -200,7 +204,7 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
                               <button
                                 key={m.id}
                                 onClick={() => setMockupIdx(i)}
-                                className={`h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                                className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 transition ${
                                   i === mockupIdx ? "border-primary" : "border-transparent opacity-60"
                                 }`}
                               >
@@ -211,24 +215,10 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
                         )}
                       </div>
                     ) : (
-                      <div className="flex aspect-square items-center justify-center rounded-2xl bg-muted">
+                      <div className="flex aspect-[16/10] items-center justify-center rounded-2xl bg-muted">
                         <ImageIcon className="h-12 w-12 text-muted-foreground/30" />
                       </div>
                     )}
-
-                    {/* Stats */}
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { label: "Price",  value: localDesign ? getRetailPrice(localDesign) : "" },
-                        { label: "Sold",   value: String(detail.stats.sold_quantity) },
-                        { label: "Views",  value: String(detail.stats.view_count) },
-                      ].map(({ label, value }) => (
-                        <div key={label} className="rounded-2xl border border-border bg-surface px-3 py-2.5 text-center">
-                          <p className="text-xs text-muted-foreground">{label}</p>
-                          <p className="mt-0.5 text-base font-semibold">{value}</p>
-                        </div>
-                      ))}
-                    </div>
 
                     {/* Description */}
                     {detail.description && (
@@ -303,61 +293,74 @@ export function DesignDetailSheet({ design, onClose, onEdit, onMutated }: Design
                       </div>
                     )}
 
-                    {/* Primary CTA — Publish & Review */}
-                    <Button className="w-full gap-2" onClick={handleEdit} disabled={isLoading}>
-                      <Rocket className="h-4 w-4" />
-                      {detail.is_published ? "Edit pricing & variants" : "Review & publish"}
-                    </Button>
+                    {/* Actions: depend on the design's state and on what this creator may do */}
+                    {isPending && (
+                      <div className="flex items-start gap-2 rounded-2xl bg-muted px-3.5 py-3 text-xs text-muted-foreground">
+                        <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        Submitted for review. It goes live once approved; you can still adjust pricing and variants.
+                      </div>
+                    )}
+                    {isArchived && (
+                      <p className="rounded-2xl bg-muted px-3.5 py-3 text-xs text-muted-foreground">
+                        Archived: hidden from your store but still reorderable.
+                      </p>
+                    )}
 
-                    {/* Secondary CTAs */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        variant="outline"
-                        className="gap-2 text-sm"
-                        onClick={handleEdit}
-                      >
-                        <Pencil className="h-4 w-4" />
-                        Edit Design
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="gap-2 text-sm"
-                        onClick={handle3DCanvas}
-                      >
-                        <Box className="h-4 w-4" />
-                        3D View
-                      </Button>
-                    </div>
-
-                    {/* Danger zone */}
-                    <div className="flex gap-2 pt-1">
-                      {!isArchived && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="flex-1 gap-1.5 text-muted-foreground text-xs"
-                          onClick={handleArchive}
-                          disabled={archiveMutation.isPending}
-                        >
-                          {archiveMutation.isPending
-                            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            : <Archive className="h-3.5 w-3.5" />}
-                          Archive
+                    <div className="space-y-2">
+                      {!isArchived && hasStore && (
+                        <Button className="w-full gap-2" onClick={handleEdit} disabled={isLoading}>
+                          {isDraft ? <Rocket className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+                          {isDraft ? "Review & publish" : "Edit pricing & variants"}
                         </Button>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="flex-1 gap-1.5 text-destructive text-xs hover:text-destructive"
-                        onClick={handleDelete}
-                        disabled={deleteMutation.isPending}
-                      >
-                        {deleteMutation.isPending
-                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          : <Trash2 className="h-3.5 w-3.5" />}
-                        Delete
-                      </Button>
+                      {!isArchived && !hasStore && (
+                        <Button className="w-full gap-2" onClick={handleEdit} disabled={isLoading}>
+                          <Pencil className="h-4 w-4" />
+                          Edit details
+                        </Button>
+                      )}
+                      {/* Artwork can't change while a review is open */}
+                      {!isArchived && !isPending && (
+                        <Button variant="outline" className="w-full gap-2" onClick={handleStudio}>
+                          <Box className="h-4 w-4" />
+                          Edit in studio · 3D
+                        </Button>
+                      )}
                     </div>
+
+                    {/* Secondary: archive is for designs that may have orders; delete only where nothing can depend on it */}
+                    {(isDraft || isPublished || isArchived) && (
+                      <div className="flex gap-2 pt-1">
+                        {isPublished && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="flex-1 gap-1.5 text-muted-foreground text-xs"
+                            onClick={handleArchive}
+                            disabled={archiveMutation.isPending}
+                          >
+                            {archiveMutation.isPending
+                              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              : <Archive className="h-3.5 w-3.5" />}
+                            Archive
+                          </Button>
+                        )}
+                        {(isDraft || isArchived) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="flex-1 gap-1.5 text-destructive text-xs hover:text-destructive"
+                            onClick={handleDelete}
+                            disabled={deleteMutation.isPending}
+                          >
+                            {deleteMutation.isPending
+                              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              : <Trash2 className="h-3.5 w-3.5" />}
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    )}
 
                   </div>
                 )}

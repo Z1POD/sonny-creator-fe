@@ -87,11 +87,11 @@ export function CatalogPage() {
       >
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Products
+            Start a new design
           </h1>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            Pick a premium blank apparel and personalize it with your own unique designs. 
-            Make something meaningful for yourself or someone special, and get it delivered with ease.
+            Choose a blank, add your artwork in the studio, and set your own price. We print and deliver every order,
+            and you earn on each sale.
           </p>
         </div>
         <div className="relative w-full sm:w-72">
