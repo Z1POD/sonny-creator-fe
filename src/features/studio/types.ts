@@ -17,6 +17,14 @@ export interface ModelAsset {
   meshNode?: string;
   /** Printable nodes for multipart products; takes precedence over meshNode. */
   printableMeshNodes?: string[];
+  /** Meshes to hide entirely (helper/outline/duplicate geometry baked into the GLB). Never printable, never pickable. */
+  hiddenMeshNodes?: string[];
+  /**
+   * How full-wrap artwork maps onto the mesh. "uv" (default) paints the model's own UV layout; use it for a properly
+   * unwrapped garment. "planar" ignores the UVs and projects the pattern in model space (per-triangle dominant axis),
+   * for models whose UVs are shattered or missing.
+   */
+  wrapMapping?: "uv" | "planar";
   /** Optional material slot to recolor/UV-print; other slots stay unchanged. */
   materialName?: string;
   scale: number;

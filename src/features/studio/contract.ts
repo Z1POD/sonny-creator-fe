@@ -45,6 +45,10 @@ export interface RawModel {
   mesh_node?: string | null;
   /** Printable nodes of a multipart model; takes precedence over `mesh_node`. */
   printable_mesh_nodes?: string[] | null;
+  /** Mesh names to hide (helper / outline / duplicate geometry in the GLB). */
+  hidden_mesh_nodes?: string[] | null;
+  /** "uv" (default) or "planar" (model-space projection, for models with fragmented/missing UVs). */
+  wrap_mapping?: "uv" | "planar" | null;
   /** Material slot to recolour / print on; other slots are left alone. */
   material_name?: string | null;
   scale: number;
@@ -440,6 +444,8 @@ export function mapModel(m: RawModel): ModelAsset {
     format: m.format,
     ...(m.mesh_node ? { meshNode: m.mesh_node } : {}),
     ...(m.printable_mesh_nodes?.length ? { printableMeshNodes: m.printable_mesh_nodes } : {}),
+    ...(m.wrap_mapping === "planar" ? { wrapMapping: "planar" as const } : {}),
+    ...(m.hidden_mesh_nodes?.length ? { hiddenMeshNodes: m.hidden_mesh_nodes } : {}),
     ...(m.material_name ? { materialName: m.material_name } : {}),
     scale: m.scale,
     position: m.position,

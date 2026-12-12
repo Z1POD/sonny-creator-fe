@@ -3,6 +3,7 @@ import { createPortal, useFrame, useThree, type ThreeEvent } from "@react-three/
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { drawWrap, imageTexture, textTexture, zoneGuideTexture, type LayerTexture } from "../lib/textures";
+import { ensurePatternUv } from "../lib/pattern-uv";
 import { textureHasInk, sourceHasInk, wrapLayerPoint } from "../lib/picking";
 import { defaultPrintMesh, prepareProductModel, zoneTargetsMesh } from "../lib/product-model";
 import { useStudio, selectColor } from "../store";
@@ -206,6 +207,7 @@ export function ProductModelView({ model, printZones, layers, colorHex, mode = "
     texture.flipY = false;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
+    if (product.model.wrapMapping === "planar") texture.channel = 1;
     return { mesh, materials: materials.map((m) => ({ material: m, map: m.map, color: m.color.clone() })), canvas, texture,
       sources: [] as (HTMLCanvasElement | HTMLImageElement | null)[], layers: [] as Layer[], wrapped: false };
   }), [instance, product.model.materialName, mode]);
@@ -259,7 +261,9 @@ export function ProductModelView({ model, printZones, layers, colorHex, mode = "
     for (const surface of surfaces) {
       const wrapLayers = layers.filter((l) => l.visible && product.printZones.some((z) => z.id === l.zoneId && z.kind === "wrap" && zoneTargetsMesh(z, surface.mesh.name, defaultPrintMesh(product.model, instance.printable))));
       // An all-over pattern needs UVs to map onto; a mesh without them is left with its own material.
-      if (!wrapLayers.length || !surface.mesh.geometry.attributes["uv"]) {
+      const planar = product.model.wrapMapping === "planar";
+      if (planar && wrapLayers.length) ensurePatternUv(surface.mesh);
+      if (!wrapLayers.length || !surface.mesh.geometry.attributes[planar ? "uv1" : "uv"]) {
         surface.wrapped = false;
         surface.layers = [];
         surface.materials.forEach(({ material, map }) => { material.map = map; material.needsUpdate = true; });
@@ -320,8 +324,9 @@ export function ProductModelView({ model, printZones, layers, colorHex, mode = "
       }
     }
     const surface = surfaces.find((s) => s.mesh === surfaceMesh);
-    if (!surface?.wrapped || !nearestSurface.uv) return null;
-    const uv = nearestSurface.uv.clone();
+    const hitUv = product.model.wrapMapping === "planar" ? nearestSurface.uv1 : nearestSurface.uv;
+    if (!surface?.wrapped || !hitUv) return null;
+    const uv = hitUv.clone();
     surface.texture.transformUv(uv);
     for (let i = surface.layers.length - 1; i >= 0; i--) {
       const layer = surface.layers[i];
@@ -329,7 +334,8 @@ export function ProductModelView({ model, printZones, layers, colorHex, mode = "
       if (!layer || !source || layer.transform.opacity <= 0) continue;
       const w = source instanceof HTMLImageElement ? source.naturalWidth : source.width;
       const h = source instanceof HTMLImageElement ? source.naturalHeight : source.height;
-      if (!sourceHasInk(source, ...Object.values(wrapLayerPoint(layer, uv, w / h)) as [number, number])) continue;
+      const lp = wrapLayerPoint(layer, uv, w / h);
+      if (!sourceHasInk(source, lp.x - Math.floor(lp.x), lp.y - Math.floor(lp.y))) continue;
       return { id: layer.id, mesh: surfaceMesh, point: nearestSurface.point, uv, wrap: true };
     }
     return null;
