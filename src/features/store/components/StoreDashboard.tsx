@@ -26,18 +26,6 @@ import { EditProductModal } from "./EditProductModal";
 import { useConfirm } from "../../../shared/components/ConfirmModal";
 import { useShareDrawer } from "@/shared/components/ShareDrawer";
 import { DiscountSuggestionCard } from "./DiscountSuggestionCard";
-import { formatPrice } from "@/lib/format";
-
-//     Stat tile                                                                 
-
-function HeroStat({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
-  return (
-    <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-3 backdrop-blur-sm">
-      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight">{loading ? "…" : value}</div>
-    </div>
-  );
-}
 
 //     Overlay action button (on thumbnail)                                      
 
@@ -234,7 +222,6 @@ export function StoreDashboard() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const d = dash.data;
-  const money = (v?: string) => (v == null ? "—" : formatPrice(v, d?.currency));
 
   const toggleAccepting = useMutation({
     mutationFn: (on: boolean) => storeApi.updateProfile({ is_accepting_orders: on }),
@@ -264,7 +251,7 @@ export function StoreDashboard() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface-elevated via-surface to-surface p-6 sm:p-8"
+        className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface-elevated via-surface to-surface px-6 pt-6 pb-4 sm:px-8 sm:pt-8"
       >
         {d?.store.banner_url && <img src={d.store.banner_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15" />}
         <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-primary/20 blur-3xl" aria-hidden />
@@ -304,12 +291,17 @@ export function StoreDashboard() {
         </div>
 
         {/* Catalogue at a glance (earnings live in Wallet, trends in Analytics — both in the account menu). */}
-        <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <HeroStat label="Products" value={String(d?.products.total ?? "—")} loading={dash.isLoading} />
-          <HeroStat label="Published" value={String(d?.products.published ?? 0)} loading={dash.isLoading} />
-          <HeroStat label="Draft" value={String(d?.products.draft ?? 0)} loading={dash.isLoading} />
-          <HeroStat label="Archived" value={String(d?.products.archived ?? 0)} loading={dash.isLoading} />
-          <HeroStat label="Sold" value={String(d?.sales.lifetime_items_sold ?? 0)} loading={dash.isLoading} />
+        <div className="relative mt-6 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl border-t border-border/60 pt-4 pb-4 backdrop-blur-xl">
+          <span className="text-3xl font-semibold tabular-nums tracking-tight">
+            {dash.isLoading ? "…" : d?.products.total ?? 0}
+            <span className="ml-1.5 text-sm font-normal text-muted-foreground">Products</span>
+          </span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span><b className="font-semibold text-foreground">{d?.products.published ?? 0}</b> Published</span>
+            <span><b className="font-semibold text-foreground">{d?.products.draft ?? 0}</b> Draft</span>
+            <span><b className="font-semibold text-foreground">{d?.products.archived ?? 0}</b> Archived</span>
+            <span><b className="font-semibold text-foreground">{d?.sales.lifetime_items_sold ?? 0}</b> Sold</span>
+          </span>
         </div>
       </motion.section>
 
