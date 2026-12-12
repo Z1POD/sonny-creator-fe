@@ -9,20 +9,14 @@ export type StatRange = "7d" | "30d" | "90d";
 
 //     Profile (GET/PATCH /store/)
 
-export interface StoreSocialLinks {
-  instagram_url?: string;
-  tiktok_url?: string;
-  telegram_url?: string;
-  website_url?: string;
-}
-
 export interface StoreProfile {
   name: string;
   description: string;
   logo_url: string | null;
   banner_url: string | null;
   contact_phone: string;
-  social_links: StoreSocialLinks;
+  /** Storefront theme (assumed shape: one accent colour as a hex string). */
+  theme?: { accent_color?: string | null } | null;
   /** Staff-managed; PATCH ignores it. */
   is_verified: boolean;
   verified_at: string | null;
@@ -32,7 +26,7 @@ export interface StoreProfile {
   updated_at: string;
 }
 
-/** Every field optional — only sent keys change. Empty string clears a social link. */
+/** Every field optional — only sent keys change. */
 export interface UpdateStoreProfilePayload {
   name?: string;
   description?: string;
@@ -40,8 +34,10 @@ export interface UpdateStoreProfilePayload {
   logo_asset_id?: string | null;
   banner_asset_id?: string | null;
   contact_phone?: string;
-  social_links?: StoreSocialLinks;
+  theme?: { accent_color: string };
   is_accepting_orders?: boolean;
+  /** Assumed flag: an unverified store asks staff to review it with this save. */
+  submit_for_verification?: boolean;
 }
 
 //     Shared blocks
@@ -65,7 +61,9 @@ export interface TopProduct {
 
 export interface StoreBalances {
   available: string;
-  pending: string;
+  /** Money still held in escrow (the wallet calls it escrow_hold; older store payloads said pending). */
+  escrow_hold?: string;
+  pending?: string;
   total_earned: string;
   total_withdrawn: string;
 }
@@ -132,6 +130,9 @@ export interface StoreEarnings {
   }[];
   lifetime: { earnings: string; orders: number; items_sold: number; withdrawn: string; platform_fees_paid: string };
 }
+
+/** Escrow / pending amount under whichever name the backend used. */
+export const escrowOf = (b: StoreBalances | null | undefined): string | undefined => b?.escrow_hold ?? b?.pending;
 
 export const storeApi = {
   profile: () => api.get<StoreProfile>("/store/"),

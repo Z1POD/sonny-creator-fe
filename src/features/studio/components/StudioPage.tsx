@@ -8,21 +8,21 @@ import {
   Loader2,
   Moon,
   Palette,
-  Sparkles,
+  ImagePlus,
   Sun,
   Type,
   X,
   Check,
   Move,
   RotateCcw,
-  Shirt, Save } from "lucide-react";
+  Shirt, ArrowRight, ChevronDown } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { appToast as toast } from "@/lib/toaster";
 import { ApiError } from "@/shared/api/client";
 import { useTelegram } from "@/shared/hooks/use-telegram";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { isTelegramMiniApp } from "@/shared/hooks/use-telegram";
+import { useShowWebBack } from "@/shared/hooks/use-telegram";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/shared/stores/theme-store";
 import { useConfirm } from "@/shared/components/ConfirmModal";
@@ -38,53 +38,30 @@ import type { MockupCapture, PanelId, SaveDesignResult } from "../types";
 import { ArtworkPanel, ColorPanel, LayersPanel, TextPanel, ZonesPanel } from "./panels";
 import { StudioCanvas } from "./StudioCanvas";
 import { StudioOverlay, type OverlayStep } from "./StudioOverlay";
-import { AdjustSheet } from "./AdjustSheet";
+import { AdjustBody, AdjustSheet } from "./AdjustSheet";
 
 const SAVE_STEPS: { id: NonNullable<ReturnType<typeof useStudio.getState>["saveStep"]>; label: string }[] = [
   { id: "validate", label: "Checking your design" },
-  { id: "capture", label: "Capturing mockups" },
-  { id: "upload", label: "Uploading selected mockups" },
   { id: "save", label: "Saving design" },
+  { id: "capture", label: "Capturing mockups" },
+  { id: "upload", label: "Attaching selected mockups" },
 ];
 
 type SheetPanel = Exclude<PanelId, null | "adjust">;
 
+/** Quick-access tools, in the order a buyer needs them: put a design on, fine-tune its placement, then colour. */
 const TOOLS: { id: Exclude<PanelId, null>; label: string; icon: typeof Type }[] = [
-  { id: "artwork", label: "Add", icon: Sparkles },
+  { id: "artwork", label: "Design", icon: ImagePlus },
+  { id: "text", label: "Text", icon: Type },
+  { id: "adjust", label: "Adjust", icon: Move },
   { id: "color", label: "Color", icon: Palette },
   { id: "zones", label: "Zone", icon: Shirt },
   { id: "layers", label: "Layers", icon: LayersIcon },
-  { id: "adjust", label: "Adjust", icon: Move },
 ];
 
-/** Merged tools: one rail button covers related panels. */
-const TOOL_GROUP: Record<Exclude<PanelId, null>, Exclude<PanelId, null>> = {
-  adjust: "adjust", artwork: "artwork", text: "artwork", color: "color", layers: "layers", zones: "zones",
-};
-
-function AddSwitch({ panel }: { panel: "artwork" | "text" }) {
-  const setPanel = useStudio((s) => s.setPanel);
-  const allow = useStudio((s) => s.product?.editor.artworkAllowed);
-  const hasArtwork = !allow || allow.tied || allow.library || allow.uploads;
-  const hasText = !allow || allow.text;
-  const options = ([["artwork", "Artwork", Sparkles], ["text", "Text", Type]] as const).filter(([id]) => (id === "artwork" ? hasArtwork : hasText));
-  if (options.length < 2) return null; // a single source needs no switch
-  return (
-    <div className="mb-4 flex rounded-full bg-muted p-0.5">
-      {options.map(([id, label, Icon]) => (
-        <button key={id} onClick={() => setPanel(id)} aria-pressed={panel === id}
-          className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-[12px] font-medium transition-all",
-            panel === id ? "bg-background text-foreground shadow-elevated" : "text-muted-foreground")}>
-          <Icon className="h-3.5 w-3.5" /> {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const PANEL_TITLES: Record<SheetPanel, string> = {
-  artwork: "Add design",
-  text: "Add design",
+  artwork: "Design",
+  text: "Text",
   color: "Color & print",
   zones: "Print areas",
   layers: "Layers",
@@ -93,9 +70,9 @@ const PANEL_TITLES: Record<SheetPanel, string> = {
 function PanelBody({ panel }: { panel: SheetPanel }) {
   switch (panel) {
     case "artwork":
-      return <ArtworkPanel header={<AddSwitch panel="artwork" />} />;
+      return <ArtworkPanel />;
     case "text":
-      return <><AddSwitch panel="text" /><TextPanel /></>;
+      return <TextPanel />;
     case "color":
       return <ColorPanel />;
     case "layers":
@@ -103,6 +80,22 @@ function PanelBody({ panel }: { panel: SheetPanel }) {
     case "zones":
       return <ZonesPanel />;
   }
+}
+
+/** Title on the left; panel actions (Upload for designs, Close on desktop) on the right, always at the panel's edge. */
+function PanelHeader({ panel, onClose, className }: { panel: SheetPanel; onClose?: () => void; className?: string }) {
+  return (
+    <div className={cn("flex shrink-0 items-center justify-between gap-2", className)}>
+      <h2 className="text-[17px] font-semibold tracking-tight text-foreground">{PANEL_TITLES[panel]}</h2>
+      <div className="flex items-center gap-2">
+        {onClose && (
+          <button aria-label="Close panel" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function ThemeToggle() {
@@ -158,23 +151,41 @@ function ContinueButton({ onSave }: { onSave: () => void }) {
     >
       {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       {saving ? "Saving" : "Continue"}
-      {!saving && <Save className="h-4 w-4" />}
+      {!saving && <ArrowRight className="h-4 w-4" />}
     </button>
   );
+}
+
+/** Live estimate: base + print-method surcharge + extra printed zones (the server re-prices on save). */
+function useLiveEstimate() {
+  const product = useStudio((s) => s.product!);
+  const layers = useStudio((s) => s.layers);
+  const printMethod = useStudio((s) => s.printMethod);
+  const printed = new Set(layers.filter((l) => l.visible).map((l) => l.zoneId)).size;
+  const delta = product.printMethods.find((m) => m.id === printMethod)?.priceDelta ?? 0;
+  const amount = estimatePrice(product, delta, printed);
+  return `${product.currencySymbol} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Top of the studio: [back + edit/preview] centred; the product title, theme and Continue flank it on larger screens. */
 function TopBar({ onSave, onBack }: { onSave: () => void; onBack: () => void }) {
   const product = useStudio((s) => s.product!);
+  const estimate = useLiveEstimate();
   // Inside the Telegram mini app the native back button is shown, so ours is hidden.
-  const inTelegram = isTelegramMiniApp();
+  const showWebBack = useShowWebBack();
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-start gap-3 px-3 pt-[calc(var(--tg-safe-area-top,0px)+env(safe-area-inset-top)+2.25rem)] sm:px-5 sm:pt-[calc(var(--tg-safe-area-top,0px)+2rem)]">
+    <header className={cn("pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-start gap-3 px-3 sm:px-5 md:pt-5",
+        // Inside Telegram the safe-area var already clears its native header; sit the pill up in that band.
+        showWebBack ? "pt-[calc(max(var(--tg-safe-area-top,0px),env(safe-area-inset-top,0px))+0.5rem)]" : "pt-[max(0.5rem,calc(max(var(--tg-safe-area-top,0px),env(safe-area-inset-top,0px))-2.75rem))]",
+      )}>
       <div className="glass pointer-events-auto hidden h-12 items-center justify-self-start rounded-full border border-border px-5 shadow-glass md:flex">
-        <p className="text-[14px] font-semibold tracking-tight text-foreground">{product.name}</p>
+        <div className="leading-tight">
+          <p className="text-[14px] font-semibold tracking-tight text-foreground">{product.name}</p>
+          <p className="text-[11px] tabular-nums text-muted-foreground">{estimate}</p>
+        </div>
       </div>
       <div className="glass pointer-events-auto col-start-2 flex h-12 items-center gap-1 rounded-full border border-border pl-1.5 pr-1.5 shadow-glass">
-        {!inTelegram && (
+        {showWebBack && (
           <button aria-label="Back" onClick={onBack} className="flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted">
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -189,12 +200,42 @@ function TopBar({ onSave, onBack }: { onSave: () => void; onBack: () => void }) 
   );
 }
 
-/** Phones only: title in one corner, theme + Continue in the other, sitting on top of the tool tabs. */
-function DockHeader({ onSave }: { onSave: () => void }) {
-  const product = useStudio((s) => s.product!);
+/**
+ * Phones, edit mode: Continue floats over the bottom-right of the 3D canvas, right above the tool dock, with the
+ * live price inside it. It stays one thumb-reach from the panels without taking any room from them, and the
+ * theme toggle rides along beside it. (The product name is already on the canvas / in the cart later.)
+ */
+function MobileContinue({ onSave }: { onSave: () => void }) {
+  const saving = useStudio((s) => s.saving);
   return (
-    <div className="flex items-center justify-between gap-3 px-1.5 pb-1.5 pt-0.5">
-      <p className="min-w-0 truncate pl-1 text-[13px] font-semibold tracking-tight text-foreground">{product.name}</p>
+    <div
+      className="pointer-events-none absolute inset-x-3 z-20 flex items-center justify-between gap-2"
+      style={{ bottom: "calc(var(--dock-h) + 0.75rem)" }}
+    >
+      <div className="glass pointer-events-auto rounded-full border border-border shadow-glass"><ThemeToggle /></div>
+      <button
+        onClick={onSave}
+        disabled={saving}
+        aria-label="Continue"
+        className="pointer-events-auto flex h-10 items-center gap-2 rounded-full bg-primary pl-4 pr-3 text-primary-foreground shadow-glass transition-all active:scale-95 disabled:opacity-60"
+      >
+        <span className="text-[14px] font-semibold">{saving ? "Saving" : "Continue"}</span>
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
+
+/** Phones only: title in one corner, theme + Continue in the other, sitting on top of the tool tabs. */
+function DockHeader({ onSave, className }: { onSave: () => void; className?: string }) {
+  const product = useStudio((s) => s.product!);
+  const estimate = useLiveEstimate();
+  return (
+    <div className={cn("flex shrink-0 items-center justify-between gap-3 px-4 pb-1.5 pt-3", className)}>
+      <div className="min-w-0 pl-1 leading-tight">
+        <p className="truncate text-[13px] font-semibold tracking-tight text-foreground">{product.name}</p>
+        <p className="truncate text-[11px] tabular-nums text-muted-foreground">{estimate}</p>
+      </div>
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
         <ContinueButton onSave={onSave} />
@@ -203,25 +244,47 @@ function DockHeader({ onSave }: { onSave: () => void }) {
   );
 }
 
-function ToolRail({ flat = false }: { flat?: boolean }) {
+/** Tools this product actually offers (e.g. no Text tab when text is switched off by policy). */
+function useTools() {
+  const allow = useStudio((s) => s.product?.editor.artworkAllowed);
+  return TOOLS.filter(({ id }) => {
+    if (!allow) return true;
+    if (id === "artwork") return allow.tied || allow.library || allow.uploads;
+    if (id === "text") return allow.text;
+    return true;
+  });
+}
+
+/** `rail` = floating vertical bar (desktop); `dock` = bottom tab row of the phone layout. */
+function ToolRail({ variant = "rail" }: { variant?: "rail" | "dock" }) {
   const panel = useStudio((s) => s.panel);
   const setPanel = useStudio((s) => s.setPanel);
-  const current = panel ? TOOL_GROUP[panel] : null;
+  const tools = useTools();
+  const dock = variant === "dock";
+  // On phones Adjust is the home view: no panel picked means Adjust.
+  const current = panel ?? (dock ? "adjust" : null);
   return (
-    <nav className={cn("pointer-events-auto flex gap-1 md:flex-col", flat ? "justify-between" : "glass rounded-[22px] border border-border p-1.5 shadow-glass")}>
-      {TOOLS.map(({ id, label, icon: Icon }) => (
+    <nav
+      className={cn(
+        "pointer-events-auto flex gap-1",
+        dock
+          ? "justify-between border-t border-border px-2 pb-[calc(max(env(safe-area-inset-bottom),var(--tg-safe-area-bottom,0px))+0.5rem)] pt-1.5"
+          : "glass flex-col rounded-[22px] border border-border p-1.5 shadow-glass",
+      )}
+    >
+      {tools.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
-          onClick={() => setPanel(current === id ? null : id)}
+          onClick={() => setPanel(dock ? id : current === id ? null : id)}
           aria-pressed={current === id}
           className={cn(
-            "group flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-[18px] transition-all duration-200 md:h-[60px] md:w-[60px]",
-            flat ? "flex-1" : "w-14",
+            "group flex flex-col items-center justify-center gap-1 rounded-[16px] transition-all duration-200",
+            dock ? "h-12 flex-1" : "h-[60px] w-[60px] gap-1.5",
             current === id ? "bg-primary text-primary-foreground shadow-elevated" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          <Icon className="h-6 w-6 md:h-[19px] md:w-[19px]" strokeWidth={1.8} />
-          <span className="text-[11px] font-medium leading-none">{label.split(" ")[0]}</span>
+          <Icon className={dock ? "h-5 w-5" : "h-[19px] w-[19px]"} strokeWidth={1.8} />
+          <span className={cn("font-medium leading-none", dock ? "text-[10px]" : "text-[11px]")}>{label}</span>
         </button>
       ))}
     </nav>
@@ -237,12 +300,7 @@ function DesktopPanel() {
       key={panel}
       className="glass-strong animate-studio-rise pointer-events-auto absolute bottom-5 right-5 z-20 flex max-h-[calc(100dvh-110px)] w-[340px] flex-col overflow-hidden rounded-[28px] border border-border shadow-glass"
     >
-      <div className="flex items-center justify-between px-5 pb-2 pt-5">
-        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">{PANEL_TITLES[panel]}</h2>
-        <button aria-label="Close panel" onClick={() => setPanel(null)} className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground">
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      <PanelHeader panel={panel} onClose={() => setPanel(null)} className="px-5 pb-2 pt-5" />
       <div className="no-scrollbar flex-1 overflow-y-auto px-5 pb-6 pt-2">
         <PanelBody panel={panel} />
       </div>
@@ -250,27 +308,36 @@ function DesktopPanel() {
   );
 }
 
-/** A floating sheet that sits just above the tool dock (plain fixed layer: no drawer, so the dock stays usable). */
-function MobilePanel({ dockHeight }: { dockHeight: number }) {
+/**
+ * Phones, edit mode: the studio is split — 3D preview on top (60%), this panel below (40%).
+ * Adjust (the true-size placement board) is the home view; the tab row at the bottom switches tools.
+ */
+function MobileDock() {
   const panel = useStudio((s) => s.panel);
-  const setPanel = useStudio((s) => s.setPanel);
-  if (!panel || panel === "adjust") return null;
+  const active = panel ?? "adjust";
   return (
     <section
-      key={panel}
-      aria-label={PANEL_TITLES[panel]}
-      className="animate-studio-rise pointer-events-auto absolute inset-x-4 z-20 mx-auto flex max-w-md flex-col overflow-hidden rounded-[28px] border border-border bg-background shadow-glass"
-      style={{ bottom: dockHeight + 8, maxHeight: `calc(100dvh - ${dockHeight}px - 7rem)` }}
+      aria-label="Design tools"
+      className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[28px] border-t border-border bg-background shadow-glass"
+      style={{ height: "var(--dock-h)" }}
     >
-      <div className="flex shrink-0 items-center justify-between px-5 pb-1 pt-4">
-        <h2 className="text-[17px] font-semibold tracking-tight">{PANEL_TITLES[panel]}</h2>
-        <button aria-label="Close panel" onClick={() => setPanel(null)} className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground">
-          <X className="h-3.5 w-3.5" />
-        </button>
+      <div className="flex min-h-0 flex-1 flex-col px-4 pt-3">
+        {active === "adjust" ? (
+          <AdjustBody compact />
+        ) : active === "artwork" ? (
+          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
+            <PanelBody panel={active} />
+          </div>
+        ) : (
+          <>
+            <PanelHeader panel={active} className="pb-2" />
+            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
+              <PanelBody panel={active} />
+            </div>
+          </>
+        )}
       </div>
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">
-        <PanelBody panel={panel} />
-      </div>
+      <ToolRail variant="dock" />
     </section>
   );
 }
@@ -330,10 +397,12 @@ function SaveDialog({
   onOpenChange: (o: boolean) => void;
   captures: MockupCapture[];
   limit: number;
+  /** The design is already saved when this opens (design first, mockups after). */
   result: SaveDesignResult | null;
   saving: boolean;
   /** Called with the selected capture indices, in pick order (first = cover / primary). */
   onConfirm: (selected: number[]) => void;
+  /** Continue to Publish & Review without attaching mockups now. */
   onReview: () => void;
 }) {
   const [selected, setSelected] = useState<number[]>([]);
@@ -352,28 +421,20 @@ function SaveDialog({
           <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-success text-primary-foreground">
             <Check className="h-5 w-5" />
           </div>
-          <DialogTitle className="text-[22px] font-semibold tracking-tight">{result ? "Draft saved" : "Choose your mockups"}</DialogTitle>
+          <DialogTitle className="text-[22px] font-semibold tracking-tight">Design saved</DialogTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            {result ? (
-              <>
-                {result.mockups.length || selected.length} mockups saved · {result.currencySymbol}
-                {result.pricing.unitPrice.toFixed(2)} cost per item
-              </>
-            ) : (
-              <>
-                Tap up to {max} to show on your listing. The first one you pick is the cover.{" "}
-                <span className="font-semibold text-foreground">
-                  Selected {selected.length} of {max}
-                </span>
-              </>
-            )}
+            {result && <>{result.currencySymbol}{result.pricing.unitPrice.toFixed(2)} cost per item. </>}
+            Now pick up to {max} mockups for your listing. The first one you pick is the cover.{" "}
+            <span className="font-semibold text-foreground">
+              Selected {selected.length} of {max}
+            </span>
           </p>
         </div>
         <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto overscroll-contain px-6 pb-4 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5">
           {captures.map((c, i) => {
             const pos = selected.indexOf(i);
             const on = pos >= 0;
-            const disabled = !!result || saving || (!on && full);
+            const disabled = saving || (!on && full);
             return (
               <button
                 key={`${c.angle}-${c.zoneId ?? ""}-${i}`}
@@ -402,22 +463,16 @@ function SaveDialog({
           })}
         </div>
         <div className="flex shrink-0 gap-2 border-t border-border bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6">
-          <button disabled={saving} onClick={() => onOpenChange(false)} className="h-11 flex-1 rounded-full bg-muted text-[14px] font-medium text-foreground disabled:opacity-50">
-            Keep editing
+          <button disabled={saving} onClick={onReview} className="h-11 flex-1 rounded-full bg-muted text-[14px] font-medium text-foreground disabled:opacity-50">
+            Skip for now
           </button>
-          {result ? (
-            <button onClick={onReview} className="h-11 flex-1 rounded-full bg-primary text-[14px] font-semibold text-primary-foreground">
-              Review &amp; publish
-            </button>
-          ) : (
-            <button
-              disabled={selected.length === 0 || saving}
-              onClick={() => onConfirm(selected)}
-              className="h-11 flex-1 rounded-full bg-primary text-[14px] font-semibold text-primary-foreground disabled:opacity-40"
-            >
-              Save draft{selected.length > 0 ? ` (${selected.length})` : ""}
-            </button>
-          )}
+          <button
+            disabled={selected.length === 0 || saving}
+            onClick={() => onConfirm(selected)}
+            className="h-11 flex-[1.4] rounded-full bg-primary text-[14px] font-semibold text-primary-foreground disabled:opacity-40"
+          >
+            {saving ? "Attaching…" : `Attach mockups${selected.length > 0 ? ` (${selected.length})` : ""} & continue`}
+          </button>
         </div>
       </DialogContent>
     </Dialog>
@@ -429,12 +484,10 @@ function Centered({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * `/studio?blank=<slug>[&design=<design id>][&color=<hex>][&view=3d]`
- *  - blank:  the blank product to open (config comes from `GET /studio/products/{slug}/config/`)
+ * `/studio?blank=<slug>[&design=<design id>][&from=<published slug>][&color=<hex>][&view=3d]`
  *  - from: a published listing of yours → an editable copy; a plain save creates a new draft (published designs are frozen)
- *  - design: one of the creator's own saved designs → the config carries its layers + colour + `editing_design_id`, so a save is an update
+ *  - design: one of your own saved designs → layers + colour restored, and a save updates it
  *  - view=3d: open straight in preview (orbit) mode
- *  - color: preferred garment colour (hex), applied when the product offers it
  */
 export function StudioPage() {
   const { blank, design, from, color, view } = useSearch({ strict: false }) as { blank?: string; design?: string; from?: string; color?: string; view?: "3d" };
@@ -453,17 +506,7 @@ export function StudioPage() {
   const canvasError = useStudio((s) => s.canvasError);
   const saveIndex = SAVE_STEPS.findIndex((st) => st.id === saveStep);
   const isMobile = useIsMobile();
-  // Height of the floating tool dock, so the panel sheet can float right above it.
-  const dockRef = useRef<HTMLDivElement>(null);
-  const [dockHeight, setDockHeight] = useState(150);
-  useEffect(() => {
-    const el = dockRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setDockHeight(el.offsetHeight));
-    ro.observe(el);
-    setDockHeight(el.offsetHeight);
-    return () => ro.disconnect();
-  });
+  const splitView = isMobile && mode === "edit";
   const [captures, setCaptures] = useState<MockupCapture[]>([]);
   const [result, setResult] = useState<SaveDesignResult | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -550,10 +593,12 @@ export function StudioPage() {
     },
   };
 
+  /** Design first: validate and save it (no mockups), then capture shots for the creator to pick from. */
   async function handleSave() {
     const s = useStudio.getState();
     if (!s.product || s.saving) return;
     s.setSaving(true);
+    s.setSaveStep("validate");
     try {
       const problem = validateForSave({ product: s.product, layers: s.layers, printMethodId: s.printMethod, zoneMethods: resolveAllZoneMethods(s.product, s.zoneMethods, s.printMethod) });
       if (problem) {
@@ -562,66 +607,83 @@ export function StudioPage() {
       }
       // Hide the selection frame so it never ends up in a mockup.
       s.select(null);
+
+      // 1. Save the design (no mockups): a design that fails validation never leaves orphaned captures or uploads.
+      s.setSaveStep("save");
+      const saved = await studioApi.saveDesign(buildSaveDesignBody({ ...saveInputs(s), isUpdate: !!s.designId }), s.designId);
+      s.setDesignId(saved.designId);
+
+      // 2. Capture the candidate mockups; the creator picks which to keep.
+      s.setSaveStep("capture");
       await new Promise((r) => setTimeout(r, 60));
-      const shots = await captureMockups(planMockupShots(s.product, s.layers));
-      if (shots.length === 0) throw new Error("Couldn't capture the preview");
-      // Capture only: the user picks which mockups to keep in the dialog, and only those are uploaded.
-      setResult(null);
+      let shots: MockupCapture[] = [];
+      try {
+        shots = await captureMockups(planMockupShots(s.product, s.layers));
+      } catch {
+        shots = [];
+      }
+      if (shots.length === 0) {
+        toast.warning("Your design is saved, but the preview couldn't be captured. Open it from My Designs to add mockups.");
+        void navigate({ to: "/designs", search: { review: saved.designId } });
+        return;
+      }
+      setResult(saved);
       setCaptures(shots);
       setSavedOpen(true);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't capture the preview");
+      reportSaveError(e, () => { useStudio.getState().setDesignId(null); void handleSave(); });
     } finally {
       useStudio.getState().setSaving(false);
       useStudio.getState().setSaveStep(null);
     }
   }
 
-  /** Uploads the selected captures (first = primary) and saves the design. Failures keep the dialog open for a retry. */
+  /** Everything the save body needs from the studio state (mockups are added separately). */
+  function saveInputs(s: ReturnType<typeof useStudio.getState>) {
+    const product = s.product!;
+    const printed = new Set(s.layers.filter((l) => l.visible).map((l) => l.zoneId)).size;
+    const delta = product.printMethods.find((m) => m.id === s.printMethod)?.priceDelta ?? 0;
+    return {
+      product,
+      colorId: s.colorId,
+      printMethodId: s.printMethod,
+      zoneMethods: resolveAllZoneMethods(product, s.zoneMethods, s.printMethod),
+      layers: s.layers,
+      bgColor: s.bgColor ?? product.background ?? DEFAULT_STUDIO_BACKGROUND,
+      derivedFrom: null,
+      estimate: estimatePrice(product, delta, printed),
+      app: "creator-studio" as const,
+      purpose: "listing" as const,
+      isPrivate: s.isPrivate,
+    };
+  }
+
+  function reportSaveError(e: unknown, saveAsCopy: () => void) {
+    // Frozen design (under review / published / archived): offer the copy flow instead of a dead end.
+    if (e instanceof ApiError && e.fields?.design) {
+      toast.error(e.fields.design, { duration: 12000, action: { label: "Save as new copy", onClick: saveAsCopy } });
+      return;
+    }
+    // Artwork-policy rejections arrive as a field map (print_zones[i].layers[j]…): show each distinct message.
+    const policy = e instanceof ApiError && e.fields ? [...new Set(Object.values(e.fields))].join(" ") : "";
+    toast.error(policy || (e instanceof ApiError || e instanceof Error ? e.message : "Couldn't save design"));
+  }
+
+  /** Uploads the picked captures (first = cover) and attaches them to the already-saved design with a PUT. */
   async function handleConfirm(selected: number[]) {
     const s = useStudio.getState();
-    if (!s.product || s.saving || selected.length === 0) return;
-    const picked = selectedMockups(captures, selected);
+    if (!s.product || s.saving || selected.length === 0 || !s.designId) return;
     s.setSaving(true);
     s.setSaveStep("upload");
     try {
-      const uploaded = await uploadMockups(picked);
-      s.setSaveStep("save");
-      const printed = new Set(s.layers.filter((l) => l.visible).map((l) => l.zoneId)).size;
-      const delta = s.product.printMethods.find((m) => m.id === s.printMethod)?.priceDelta ?? 0;
-      const body = buildSaveDesignBody({
-        product: s.product,
-        colorId: s.colorId,
-        printMethodId: s.printMethod,
-        zoneMethods: resolveAllZoneMethods(s.product, s.zoneMethods, s.printMethod),
-        layers: s.layers,
-        bgColor: useStudio.getState().bgColor ?? s.product?.background ?? DEFAULT_STUDIO_BACKGROUND,
-        mockups: uploaded,
-        derivedFrom: null,
-        estimate: estimatePrice(s.product, delta, printed),
-        app: "creator-studio",
-        purpose: "listing",
-        isPrivate: s.isPrivate,
-        isUpdate: !!s.designId,
-      });
-      const res = await studioApi.saveDesign(body, s.designId);
-      s.setDesignId(res.designId);
-      // Saved: continue straight to Publish & Review on the Designs screen (no extra step in the studio).
+      const uploaded = await uploadMockups(selectedMockups(captures, selected));
+      const res = await studioApi.saveDesign(buildSaveDesignBody({ ...saveInputs(s), mockups: uploaded, isUpdate: true }), s.designId);
       setSavedOpen(false);
       setResult(res);
       void navigate({ to: "/designs", search: { review: res.designId } });
     } catch (e) {
-      // Frozen design (under review / published / archived): offer the copy flow instead of a dead end.
-      if (e instanceof ApiError && e.fields?.design) {
-        toast.error(e.fields.design, {
-          duration: 12000,
-          action: { label: "Save as new copy", onClick: () => { useStudio.getState().setDesignId(null); void handleConfirm(selected); } },
-        });
-        return;
-      }
-      // Artwork-policy rejections arrive as a field map (print_zones[i].layers[j]…): show each distinct message.
-      const policy = e instanceof ApiError && e.fields ? [...new Set(Object.values(e.fields))].join(" ") : "";
-      toast.error(policy || (e instanceof ApiError || e instanceof Error ? e.message : "Couldn't save design"));
+      // The design itself is safe; only the mockups failed, so the dialog stays open for a retry.
+      toast.error(e instanceof ApiError || e instanceof Error ? e.message : "Couldn't attach the mockups");
     } finally {
       useStudio.getState().setSaving(false);
       useStudio.getState().setSaveStep(null);
@@ -630,15 +692,20 @@ export function StudioPage() {
 
   /** Hand off to Publish & Review: the Designs screen opens the review modal for the draft just saved. */
   function handleReview() {
-    if (!result) return;
+    const id = result?.designId ?? useStudio.getState().designId;
+    if (!id) return;
     setSavedOpen(false);
-    void navigate({ to: "/designs", search: { review: result.designId } });
+    void navigate({ to: "/designs", search: { review: id } });
   }
 
   return (
     <main
       className="fixed inset-0 overflow-hidden font-ui transition-[background] duration-500"
-      style={{ background: bgColor ?? product?.background ?? DEFAULT_STUDIO_BACKGROUND }}
+      style={{
+        background: bgColor ?? product?.background ?? DEFAULT_STUDIO_BACKGROUND,
+        // Height of the phone tool dock (the bottom 40%); the 3D canvas takes the rest.
+        ["--dock-h" as string]: "max(40dvh, 300px)",
+      }}
       {...dropHandlers}
     >
       {!blank ? (
@@ -672,7 +739,8 @@ export function StudioPage() {
         </div>
       ) : (
         <>
-          <div className="absolute inset-0">
+          {/* Phones in edit mode: canvas gets the top 60%, the tool dock the bottom 40%. Preview and desktop: full screen. */}
+          <div className="absolute inset-x-0 top-0" style={{ bottom: splitView ? "var(--dock-h)" : 0 }}>
             <StudioCanvas />
           </div>
           <TopBar onSave={handleSave} onBack={() => void requestBack()} />
@@ -680,25 +748,20 @@ export function StudioPage() {
           {mode === "edit" ? (
             <>
               {isMobile ? (
-                <div ref={dockRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-[calc(max(env(safe-area-inset-bottom),var(--tg-safe-area-bottom,0px))+1.25rem)]">
-                  <div className="pointer-events-auto w-full max-w-md rounded-[28px] border border-border bg-background p-2 shadow-glass">
-                    {!panel && <DockHeader onSave={handleSave} />}
-                    <ToolRail flat />
-                  </div>
-                </div>
+                <><MobileDock /><MobileContinue onSave={handleSave} /></>
               ) : (
                 <div className="pointer-events-none absolute left-5 top-1/2 z-20 -translate-y-1/2">
                   <ToolRail />
                 </div>
               )}
-              {isMobile ? <MobilePanel dockHeight={dockHeight} /> : <DesktopPanel />}
-              {panel === "adjust" && <AdjustSheet />}
+              {!isMobile && <DesktopPanel />}
+              {!isMobile && panel === "adjust" && <AdjustSheet />}
             </>
           ) : (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-4 pb-[calc(max(env(safe-area-inset-bottom),var(--tg-safe-area-bottom,0px))+1.25rem)] sm:px-5">
               {isMobile && (
                 <div className="glass pointer-events-auto w-full max-w-md rounded-[22px] border border-border p-1.5 shadow-glass">
-                  <DockHeader onSave={handleSave} />
+                  <DockHeader onSave={handleSave} className="px-1.5 pb-1.5 pt-0.5" />
                 </div>
               )}
               <PreviewDock />

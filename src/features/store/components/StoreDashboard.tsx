@@ -9,9 +9,9 @@ import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight, ImageIcon, Shirt, Plus, Sparkles,
-  Store as StoreIcon, Wallet as WalletIcon, BarChart3,
+  Store as StoreIcon, Wallet as WalletIcon,
   Share2, Pencil, Check, Globe, Archive, Trash2,
-  Loader2, BadgeCheck, AlertTriangle, Tag, Eye, Settings2,
+  Loader2, BadgeCheck, AlertTriangle, Tag, Settings2,
 } from "lucide-react";
 import { appToast as toast } from "@/lib/toaster";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,8 @@ import {
   storeDashboardQuery, storeKeys, storeProductsQuery, storeProductKeys,
 } from "../queries";
 import { storeApi } from "../storeApi";
-import { Delta, Sparkline } from "./StatBits";
+import { Delta } from "./StatBits";
+import { escrowOf } from "../storeApi";
 import { StoreProfileSheet } from "./StoreProfileSheet";
 import { storeProductApi, getRetailPrice, type ProductListItem } from "../api";
 import { ProductListSheet, ProductListModal } from "./ProductList";
@@ -31,33 +32,12 @@ import { formatPrice } from "@/lib/format";
 
 //     Stat tile                                                                 
 
-function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-2xl border border-border bg-surface px-5 py-4">
-      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-2xl font-semibold tracking-tight">{value}</span>
-        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
-      </div>
-    </div>
-  );
-}
-
 function HeroStat({ label, value, delta, loading }: { label: string; value: string; delta?: number | null; loading?: boolean }) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-3 backdrop-blur-sm">
       <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
       <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight">{loading ? "…" : value}</div>
       {delta !== undefined && <div className="mt-0.5"><Delta value={delta} /></div>}
-    </div>
-  );
-}
-
-function MiniFact({ label, value, icon }: { label: string; value?: number | string; icon?: React.ReactNode }) {
-  return (
-    <div>
-      <p className="flex items-center gap-1 text-muted-foreground">{icon}{label}</p>
-      <p className="mt-0.5 text-base font-semibold tabular-nums">{value ?? "—"}</p>
     </div>
   );
 }
@@ -361,66 +341,31 @@ export function StoreDashboard() {
         </section>
       )}
 
-      {/* Sales / wallet / trend */}
-      <section className="mt-4 grid gap-4 lg:grid-cols-3">
+      {/* Wallet + catalogue at a glance. Trends, top products and traffic live in Analytics; payouts in Wallet. */}
+      <section className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="rounded-3xl border border-border bg-surface p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm text-muted-foreground"><WalletIcon className="h-4 w-4" /> Wallet</div>
-            <Link to="/wallet" className="inline-flex items-center text-xs font-medium text-primary hover:underline">Details <ArrowUpRight className="ml-1 h-3 w-3" /></Link>
+            <Link to="/wallet" className="inline-flex items-center text-xs font-medium text-primary hover:underline">Open <ArrowUpRight className="ml-1 h-3 w-3" /></Link>
           </div>
           <div className="mt-4 text-3xl font-semibold tracking-tight">{money(d?.balances.available)}</div>
           <div className="mt-1 text-xs text-muted-foreground">
-            Pending <span className="text-foreground">{money(d?.balances.pending)}</span> · Withdrawn <span className="text-foreground">{money(d?.balances.total_withdrawn)}</span>
+            In escrow <span className="text-foreground">{money(escrowOf(d?.balances))}</span> · Available to withdraw
           </div>
         </div>
 
-        <div className="rounded-3xl border border-border bg-surface p-6 lg:col-span-2">
+        <div className="rounded-3xl border border-border bg-surface p-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground"><BarChart3 className="h-4 w-4" /> Last 14 days</div>
+            <p className="text-sm text-muted-foreground">Products</p>
             <Link to="/analytics" className="inline-flex items-center text-xs font-medium text-primary hover:underline">Analytics <ArrowUpRight className="ml-1 h-3 w-3" /></Link>
           </div>
-          <Sparkline series={d?.mini_series ?? []} className="mt-3 h-16 w-full" />
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-            <MiniFact label="Orders (week)" value={d?.sales.orders_week} />
-            <MiniFact label="Items sold (week)" value={d?.sales.items_sold_week} />
-            <MiniFact label="Views (month)" value={d?.visibility.views_month} icon={<Eye className="h-3 w-3" />} />
-            <MiniFact label="Conversion" value={d?.visibility.conversion_rate != null ? `${d.visibility.conversion_rate}%` : "—"} />
-          </div>
-        </div>
-      </section>
-
-      {/* Products overview + top sellers + suggestion */}
-      <section className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="rounded-3xl border border-border bg-surface p-6">
-          <p className="text-sm text-muted-foreground">Products</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight">{d?.products.total ?? "—"}</p>
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <p className="mt-4 text-3xl font-semibold tracking-tight">{d?.products.total ?? "—"}</p>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span><b className="text-foreground">{d?.products.published ?? 0}</b> published</span>
             <span><b className="text-foreground">{d?.products.draft ?? 0}</b> draft</span>
             <span><b className="text-foreground">{d?.products.archived ?? 0}</b> archived</span>
+            {d && <span><b className="text-foreground">{d.sales.lifetime_items_sold}</b> sold</span>}
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">{d ? `${d.sales.lifetime_orders} orders · ${d.sales.lifetime_items_sold} items sold lifetime` : ""}</p>
-        </div>
-
-        <div className="rounded-3xl border border-border bg-surface p-6 lg:col-span-2">
-          <p className="mb-3 text-sm font-semibold">Top products</p>
-          {dash.isLoading ? (
-            <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-10 animate-pulse rounded-xl bg-surface-elevated" />)}</div>
-          ) : (d?.top_products ?? []).length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">No sales yet — share a product link to get started.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {d!.top_products.map((p, i) => (
-                <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <span className="w-4 text-center text-xs text-muted-foreground">{i + 1}</span>
-                  <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-surface-overlay">{p.thumbnail_url && <img src={p.thumbnail_url} alt="" className="h-full w-full object-cover" loading="lazy" />}</span>
-                  <span className="min-w-0 flex-1 truncate font-medium">{p.title}</span>
-                  <span className="text-xs text-muted-foreground">{p.sales} sold</span>
-                  <span className="font-semibold tabular-nums">{formatPrice(p.earnings, { symbol: p.currency_symbol })}</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </section>
 

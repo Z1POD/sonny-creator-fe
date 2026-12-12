@@ -166,9 +166,6 @@ export function DesignCard({ design, onOpenDetail, onOpenEdit, onMutated }: Desi
                 <Pencil className="h-3.5 w-3.5" />
               </QuickBtn>
             )}
-            <QuickBtn onClick={(e) => { e.stopPropagation(); onOpenDetail(design); }} title="Details">
-              <Eye className="h-3.5 w-3.5" />
-            </QuickBtn>
             {isPublished ? (
               <QuickBtn onClick={handleArchive} title="Archive" loading={archiveMutation.isPending} warn>
                 <Archive className="h-3.5 w-3.5" />

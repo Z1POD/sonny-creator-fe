@@ -370,3 +370,18 @@ export function isTelegramMiniApp(): boolean {
   const hasInitDataUser = !!tg.initDataUnsafe?.user;
   return hasInitData || hasInitDataUser;
 }
+
+/**
+ * True when the page should draw its own back arrow (a normal browser). Inside Telegram the native back button does the job.
+ * Starts hidden (server and first client render agree) and resolves after mount.
+ */
+export function useShowWebBack(): boolean {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const check = () => setShow(!isTelegramMiniApp());
+    check();
+    const t = window.setTimeout(check, 400); // Telegram's script may finish loading just after mount
+    return () => window.clearTimeout(t);
+  }, []);
+  return show;
+}

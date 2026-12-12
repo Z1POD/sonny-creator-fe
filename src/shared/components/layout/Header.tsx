@@ -23,7 +23,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 const NAV = [
   { to: "/catalog", label: "Catalog", icon: Palette },
   { to: "/designs", label: "Designs", icon: LayoutGrid },
-  { to: "/store", label: "Dashboard", icon: StoreIcon },
+  { to: "/store", label: "Store", icon: StoreIcon },
   { to: "/wallet", label: "Earnings", icon: WalletIcon },
 ] as const;
 

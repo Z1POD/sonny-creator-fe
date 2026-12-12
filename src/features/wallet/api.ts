@@ -30,7 +30,8 @@ export type { Currency };
 
 export interface WalletBalance {
   available: string;
-  pending: string;
+  /** Held in escrow until delivery + the pending window. */
+  escrow_hold: string;
   total: string;
   total_earned: string;
   total_withdrawn: string;

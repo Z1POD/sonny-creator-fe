@@ -231,10 +231,14 @@ describe("selection payload", () => {
       mockups: selectedMockups(uploaded, [2, 0]), derivedFrom: null, estimate: 1,
     });
     expect(body.mockups).toEqual([
-      { asset_id: "m2", angle: "detail", is_primary: true, display_order: 0 },
+      { asset_id: "m2", angle: "detail", zone_id: "front", is_primary: true, display_order: 0 },
       { asset_id: "m0", angle: "front", is_primary: false, display_order: 1 },
     ]);
     expect(body.background_color).toBe("#101014");
+  });
+  it("omits mockups entirely on the design-first save (the stored set is kept)", () => {
+    const body = buildSaveDesignBody({ product, colorId: "navy", printMethodId: "dtg", layers: product.initialLayers, bgColor: "#101014", derivedFrom: null, estimate: 1 });
+    expect("mockups" in body).toBe(false);
   });
 });
 

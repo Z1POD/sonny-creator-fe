@@ -97,7 +97,7 @@ export function WalletPage() {
 
   const symbol = wallet?.currency?.symbol ?? balance?.currency?.symbol ?? "$";
   const available = parseFloat(wallet?.balance?.available ?? balance?.available ?? "0");
-  const pending = parseFloat(wallet?.balance?.pending ?? balance?.pending ?? "0");
+  const escrow = parseFloat(wallet?.balance?.escrow_hold ?? balance?.escrow_hold ?? "0");
   const totalEarned = parseFloat(wallet?.total_earned ?? "0");
   const totalWithdrawn = parseFloat(wallet?.total_withdrawn ?? "0");
 
@@ -131,7 +131,7 @@ export function WalletPage() {
               {walletLoading ? "—" : formatMoney(available, symbol)}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
-              Pending {formatMoney(pending, symbol)} · {wallet?.currency?.code ?? "USD"}
+              Ready to withdraw · {wallet?.currency?.code ?? "USD"}
             </div>
             <div className="mt-5 flex gap-2">
               <Button onClick={() => setShowWithdraw(true)} className="rounded-full">
@@ -151,19 +151,19 @@ export function WalletPage() {
           className="rounded-3xl border border-border bg-surface p-6"
         >
           <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
-            <Clock className="h-3.5 w-3.5" /> Pending / incoming
+            <Clock className="h-3.5 w-3.5" /> In escrow
           </div>
           <div className="mt-3 text-2xl font-semibold tracking-tight">
-            {formatMoney(pending, symbol)}
+            {formatMoney(escrow, symbol)}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Still in escrow, in the release window, or reserved for a withdrawal in progress. It becomes available after the pending window.
+            Held until the order is delivered and the inspection window ends, then released to your available balance.
           </p>
         </motion.div>
       </section>
 
       {/* Stats row */}
-      <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="mt-4 grid grid-cols-3 gap-3">
         <div className="rounded-2xl border border-border bg-surface p-4">
           <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Total Earned</div>
           <div className="mt-1 text-lg font-semibold">{formatMoney(totalEarned, symbol)}</div>
@@ -175,10 +175,6 @@ export function WalletPage() {
         <div className="rounded-2xl border border-border bg-surface p-4">
           <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Platform fees paid</div>
           <div className="mt-1 text-lg font-semibold">{formatMoney(wallet?.total_platform_fees_paid ?? "0.00", symbol)}</div>
-        </div>
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Status</div>
-          <div className="mt-1 text-lg font-semibold capitalize">{wallet?.status ?? "—"}</div>
         </div>
       </section>
 

@@ -53,7 +53,6 @@ export interface Redemption {
   order_id: string;
   order_number: string;
   order_status: string;
-  buyer_username: string;
   /** coupon (a generated code) or product_link (the rule's own code from a product link). */
   source: "coupon" | "product_link";
   coupon_code: string | null;

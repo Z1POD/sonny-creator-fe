@@ -22,21 +22,20 @@ import {
   Type,
   Unlock,
   Upload,
-  X,
 } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { appToast as toast } from "@/lib/toaster";
-import { deleteOwnUpload, uploadArtworkFile } from "../api";
+import { deleteOwnUpload } from "../api";
 import { DEFAULT_STUDIO_BACKGROUND, layerRestriction, tierAllows } from "../contract";
 import { studioArtworkQuery } from "../queries";
 import { resolveZoneMethod } from "../lib/zone-method";
 import { useArtworkUpload } from "../hooks/useArtworkUpload";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { dropRecent, loadRecent, newestFirst, pushRecent } from "../lib/recent-artwork";
 import { selectSelectedLayer, useStudio } from "../store";
 import type { ArtworkItem, Layer, TextLayer } from "../types";
+import { Switch } from "@/components/ui/switch";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /* ── primitives ──────────────────────────────────────────────────────── */
 
@@ -97,35 +96,83 @@ const iconBtn =
 
 /* ── Artwork ─────────────────────────────────────────────────────────── */
 
+/** First tile of every Design tab: pick files from the device and add them to the design. */
+export function UploadTile({ row = false }: { row?: boolean }) {
+  const upload0 = useStudio((s) => s.product?.editor.upload);
+  const { upload } = useArtworkUpload();
+  const fileRef = useRef<HTMLInputElement>(null);
+  if (!upload0) return null;
+  const types = upload0.acceptedMimeTypes.map((m) => m.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg").toUpperCase()).join(", ");
+  return (
+    <>
+      <button
+        onClick={() => fileRef.current?.click()}
+        aria-label="Upload artwork"
+        title={`${types} · up to ${Math.round(upload0.maxBytes / 1024 / 1024)} MB`}
+        className={row
+          ? "glass flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-border text-foreground transition active:scale-[0.98]"
+          : "flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-foreground/30 bg-muted/50 text-foreground transition active:scale-95"}
+      >
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground"><Upload className="h-4 w-4" /></span>
+        <span className="text-[13px] font-semibold">{row ? "Upload your design" : "Upload"}</span>
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        accept={upload0.acceptedMimeTypes.join(",")}
+        className="hidden"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          if (files.length) void upload(files);
+          e.target.value = "";
+        }}
+      />
+    </>
+  );
+}
+
 export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
   const product0 = useStudio((s) => s.product!);
   const allow = product0.editor.artworkAllowed;
   const tied = allow.tied ? product0.editor.tiedArtwork : [];
   const tabs = ([
-    ...(allow.library ? (["artwork", "sticker", "shape"] as const) : []),
+    // "sticker" is the combined Graphics tab (stickers + shapes).
+    ...(allow.library ? (["artwork", "sticker"] as const) : []),
     ...(allow.uploads ? (["mine"] as const) : []),
   ]) as ArtworkItem["category"][];
   const [tab0, setTab] = useState<ArtworkItem["category"]>(tabs[0] ?? "artwork");
   const tab: ArtworkItem["category"] = tabs.includes(tab0) ? tab0 : (tabs[0] ?? "artwork");
   const addImage = useStudio((s) => s.addImage);
   const product = useStudio((s) => s.product!);
-  const fileRef = useRef<HTMLInputElement>(null);
   const premiumOk = tierAllows(product.userTier, product.editor.premiumArtworkMinTier);
-  const { accepted, maxBytes } = { accepted: product.editor.upload.acceptedMimeTypes, maxBytes: product.editor.upload.maxBytes };
+  const isMobile = useIsMobile();
   const [confirm, confirmModal] = useConfirm();
   const [recent, setRecent] = useState<ArtworkItem[]>(() => loadRecent());
-  const isMobile = useIsMobile();
 
   const qc = useQueryClient();
   const slug = product.slug;
   const libraryOn = allow.library && tab !== "mine";
-  const library = useInfiniteQuery(studioArtworkQuery(tab === "mine" ? "artwork" : tab, slug, libraryOn));
+  const qMain = useInfiniteQuery(studioArtworkQuery(tab === "sticker" ? "sticker" : "artwork", slug, libraryOn));
+  const qShapes = useInfiniteQuery(studioArtworkQuery("shape", slug, libraryOn && tab === "sticker"));
+  const merged = tab === "sticker";
+  const libQueries = merged ? [qMain, qShapes] : [qMain];
+  // One view over the one or two library queries behind the current tab.
+  const library = {
+    items: libQueries.flatMap((q) => q.data?.pages.flatMap((p) => p.items) ?? []),
+    isLoading: libQueries.some((q) => q.isLoading),
+    isError: libQueries.some((q) => q.isError),
+    hasNextPage: libQueries.some((q) => q.hasNextPage),
+    isFetchingNextPage: libQueries.some((q) => q.isFetchingNextPage),
+    fetchNextPage: () => Promise.all(libQueries.filter((q) => q.hasNextPage).map((q) => q.fetchNextPage())),
+    refetch: () => Promise.all(libQueries.map((q) => q.refetch())),
+  };
   // The user's own uploads feed the "Recent" strip and the Mine tab (newest first).
   const mineQuery = useInfiniteQuery(studioArtworkQuery("mine", slug, allow.uploads));
   const mine = newestFirst(mineQuery.data?.pages.flatMap((p) => p.items) ?? []);
   // The server lists the tied rows first; they are already shown in their own section, so drop the repeats.
   const tiedIds = new Set(tied.map((t) => t.id));
-  const libraryItems = (library.data?.pages.flatMap((p) => p.items) ?? []).filter((i) => !tiedIds.has(i.id));
+  const libraryItems = library.items.filter((i) => !tiedIds.has(i.id));
   const items = tab === "mine" ? mine : libraryItems;
 
   // An upload deleted elsewhere (e.g. from the Telegram mini-app) must not linger in "Recent": once the whole
@@ -145,8 +192,8 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
     if (item.assetId) addImage({ name: item.name, src: item.src, category: "upload", assetId: item.assetId });
     else addImage({ name: item.name, src: item.src, category: item.category as "artwork" | "sticker" | "shape", artworkId: item.id });
     setRecent(pushRecent(item));
-    // Small screens: the panel covers the model, so close it once the artwork is placed.
-    if (isMobile) useStudio.getState().setPanel(null);
+    // Small screens: jump to Adjust so the buyer sees where the artwork landed on the print area.
+    if (isMobile) useStudio.getState().setPanel("adjust");
   }
 
   /** Only the user's own uploads can be deleted — never platform artwork (library, stickers, shapes, tied art). */
@@ -178,8 +225,6 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
       }
     }
   }
-
-  const { upload } = useArtworkUpload();
 
   const tile = (item: ArtworkItem, canDelete = false) => {
     const locked = item.premium && !premiumOk;
@@ -218,19 +263,6 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
     );
   };
 
-  const uploadTile = allow.uploads && (
-    <button
-      key="upload"
-      onClick={() => fileRef.current?.click()}
-      aria-label="Upload artwork"
-      title={`${accepted.map((m) => m.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg").toUpperCase()).join(", ")} · up to ${Math.round(maxBytes / 1024 / 1024)} MB`}
-      className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border-strong text-muted-foreground transition hover:bg-muted active:scale-95"
-    >
-      <Upload className="h-5 w-5" />
-      <span className="text-[11px] font-medium">Upload</span>
-    </button>
-  );
-
   const active = tab === "mine" ? mineQuery : library;
   const loading = tab === "mine" ? mineQuery.isLoading : library.isLoading;
 
@@ -243,9 +275,8 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
           onChange={(v) => setTab(v as ArtworkItem["category"])}
           options={[
             { value: "artwork", aria: "Artwork", label: <span className="flex items-center gap-1.5"><ImageIcon className="h-3.5 w-3.5" />Artwork</span> },
-            { value: "sticker", aria: "Stickers", label: <span className="flex items-center gap-1.5"><Smile className="h-3.5 w-3.5" />Stickers</span> },
-            { value: "shape", aria: "Shapes", label: <span className="flex items-center gap-1.5"><Shapes className="h-3.5 w-3.5" />Shapes</span> },
-            { value: "mine", aria: "My uploads", label: <span className="flex items-center gap-1.5"><Upload className="h-3.5 w-3.5" />Mine</span> },
+            { value: "sticker", aria: "Graphics", label: <span className="flex items-center gap-1.5"><Smile className="h-3.5 w-3.5" />Graphics</span> },
+            { value: "mine", aria: "My uploads", label: <span className="flex items-center gap-1.5"><Upload className="h-3.5 w-3.5" />Uploads</span> },
           ].filter((o) => tabs.includes(o.value as ArtworkItem["category"]))}
         />}
       </div>
@@ -253,6 +284,9 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
       {tabs.length === 0 && tied.length === 0 && (
         <p className="py-8 text-center text-sm text-muted-foreground">This product only supports text — no artwork can be added.</p>
       )}
+
+      {/* Upload comes first on every tab, ahead of "For this product" and Recent. */}
+      {allow.uploads && <UploadTile row />}
 
       {tied.length > 0 && tab !== "mine" && (
         <section className="space-y-2">
@@ -282,7 +316,6 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2">
-              {tab === "mine" && uploadTile}
               {items.map((i) => tile(i, tab === "mine"))}
             </div>
           )}
@@ -306,18 +339,6 @@ export function ArtworkPanel({ header }: { header?: React.ReactNode }) {
         </button>
       )}
 
-      <input
-        ref={fileRef}
-        type="file"
-        multiple
-        accept={accepted.join(",")}
-        className="hidden"
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          if (files.length) void upload(files);
-          e.target.value = "";
-        }}
-      />
       {confirmModal}
     </div>
   );
@@ -334,7 +355,7 @@ export function TextPanel() {
   const editor = useStudio((s) => s.product!.editor);
   const [showAllFonts, setShowAllFonts] = useState(false);
 
-  // Policy: no new text on this product.
+  // Policy: no new text on this product. An existing (grandfathered) text layer can still be edited.
   if (!layer && !textAllowed) return <p className="py-8 text-center text-sm text-muted-foreground">Text isn't available on this product.</p>;
 
   if (!layer) {
@@ -453,7 +474,7 @@ export function ColorPanel({ compact = false }: { compact?: boolean }) {
   const current = product.colors.find((c) => c.id === colorId);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-1.5">
       <Section title="Garment color" action={<span className="text-[13px] text-foreground">{current?.name}</span>}>
         <div className={cn("flex flex-wrap gap-3", compact && "justify-center")}>
           {product.colors.map((c) => (
@@ -477,23 +498,6 @@ export function ColorPanel({ compact = false }: { compact?: boolean }) {
       <BackgroundSection />
       <VisibilitySection />
     </div>
-  );
-}
-
-/** Listing visibility: private products are unlisted after approval and only reachable through their share link. */
-function VisibilitySection() {
-  const isPrivate = useStudio((s) => s.isPrivate);
-  const setPrivate = useStudio((s) => s.setPrivate);
-  return (
-    <Section title="Visibility">
-      <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border p-3">
-        <div className="min-w-0">
-          <p className="text-[13px] font-medium text-foreground">Private (share link only)</p>
-          <p className="text-[11px] text-muted-foreground">Not shown in the market or search. Anyone with your link can view and order it. Changing this later means copying the design.</p>
-        </div>
-        <Switch checked={isPrivate} onCheckedChange={setPrivate} />
-      </div>
-    </Section>
   );
 }
 
@@ -667,7 +671,10 @@ export function LayersPanel() {
   return (
     <div className="space-y-6">
       {ordered.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">No layers yet. Add artwork or text.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          No layers yet.{" "}
+          <button onClick={() => useStudio.getState().setPanel("artwork")} className="font-medium text-foreground underline underline-offset-2">Add a design</button>
+        </p>
       ) : (
         <ul className="space-y-1">
           {ordered.map((l) => {
@@ -768,6 +775,23 @@ export function TransformSection({ onDuplicate, onRemove }: { onDuplicate: (id: 
         </Field>
       </div>
       {disabled && <p className="text-xs text-muted-foreground">Layer is locked. Unlock it to edit.</p>}
+    </Section>
+  );
+}
+
+/** Listing visibility: private products are unlisted after approval and only reachable through their share link. */
+function VisibilitySection() {
+  const isPrivate = useStudio((s) => s.isPrivate);
+  const setPrivate = useStudio((s) => s.setPrivate);
+  return (
+    <Section title="Visibility">
+      <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border p-3">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">Private (share link only)</p>
+          <p className="text-[11px] text-muted-foreground">Not shown in the market or search. Anyone with your link can view and order it. Changing this later means copying the design.</p>
+        </div>
+        <Switch checked={isPrivate} onCheckedChange={setPrivate} />
+      </div>
     </Section>
   );
 }

@@ -127,7 +127,7 @@ export const Route = createRootRouteWithContext<{
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: () => <NotFoundPage />,
-  errorComponent: ({ error, reset }) => <ErrorPage error={error} reset={reset} />,
+  errorComponent: ({ error, reset }) => <ErrorPage error={error as Error} reset={reset} />,
 });
 
 // Shell

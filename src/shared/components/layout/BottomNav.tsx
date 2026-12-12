@@ -11,7 +11,7 @@ import { UserMenu } from "./UserMenu";
 const TABS = [
   { to: "/catalog", label: "Catalog", icon: LayoutGrid },
   { to: "/designs", label: "Designs", icon: Palette },
-  { to: "/store", label: "Dashboard", icon: StoreIcon },
+  { to: "/store", label: "Store", icon: StoreIcon },
   { to: "/wallet", label: "Earnings", icon: WalletIcon },
 ] as const;
 

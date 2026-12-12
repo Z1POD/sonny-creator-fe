@@ -16,7 +16,8 @@ import {
   ChevronRight,
   Store,
 } from "lucide-react";
-import { useNavigate, Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { StoreProfileSheet } from "./StoreProfileSheet";
 import { appToast as toast } from "@/lib/toaster";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -219,6 +220,7 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
   const qc = useQueryClient();
   const [confirm, ConfirmModal] = useConfirm();
   const hasStore = useHasVerifiedStore();
+  const [storeOpen, setStoreOpen] = useState(false);
   useScrollLock(); // the page behind must not scroll or take taps, like every other sheet
 
   const { data: product, isLoading } = useQuery(storeProductDetailQuery(productId));
@@ -527,11 +529,9 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
                               Get a verified store to set pricing, curate variants, and publish this design to the marketplace.
                             </p>
-                            <Button asChild variant="outline" size="sm" className="mt-2 h-8 rounded-full text-xs">
-                              <Link to="/store">
-                                Get a store
-                                <ChevronRight className="ml-1 h-3 w-3" />
-                              </Link>
+                            <Button variant="outline" size="sm" className="mt-2 h-8 rounded-full text-xs" onClick={() => setStoreOpen(true)}>
+                              Set up your store
+                              <ChevronRight className="ml-1 h-3 w-3" />
                             </Button>
                           </div>
                         </div>
@@ -716,6 +716,7 @@ export function EditProductModal({ productId, onClose, onSaved }: Props) {
 
       {/* Confirm modal portal */}
       {ConfirmModal}
+      <StoreProfileSheet open={storeOpen} onOpenChange={setStoreOpen} />
     </>
   );
 }

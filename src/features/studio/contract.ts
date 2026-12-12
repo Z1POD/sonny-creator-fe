@@ -125,7 +125,8 @@ export interface RawPrintZone {
   /** Short zone code ("front"), informational. Zones are referenced by `id`. */
   code?: string;
   label: string;
-  kind: "decal" | "wrap";
+  /** "uv" is the backend's name for a full-garment / all-over pattern; it is handled exactly like "wrap". */
+  kind: "decal" | "wrap" | "uv";
   mesh_node?: string | null;
   projection_depth?: number | null;
   position: Vec3;
@@ -225,7 +226,7 @@ export interface RawStudioConfig {
     tied_artwork?: RawArtworkItem[];
     upload?: { max_bytes?: number; accepted_mime_types?: string[]; allowed?: boolean };
   };
-  capture?: { shots: { angle: CaptureAngle; position: Vec3 }[] };
+  capture?: { shots: { angle: CaptureAngle; position: Vec3 }[]; max_mockups?: number };
   /** Assumed field: max mockups a creator may publish (see BACKEND_NOTES.md). Also read as `mockup_limit` / `max_mockups`. */
   limits?: { max_mockups?: number };
   mockup_limit?: number;
@@ -281,7 +282,8 @@ export interface RawSaveDesignBody {
   print_method_id: string;
   print_zones: RawSaveZone[];
   /** One registered `design_mockup` asset per captured angle. */
-  mockups: { asset_id: string; angle: CaptureAngle; zone_id?: string; is_primary: boolean; display_order: number }[];
+  /** Optional since backend v15/v16: omitted = keep the stored set; present = the complete set (capped at capture.max_mockups). */
+  mockups?: { asset_id: string; angle: CaptureAngle; zone_id?: string; is_primary: boolean; display_order: number }[];
   /** Client-side estimate for diagnostics only; the server recomputes the price. */
   client_price_estimate: { amount: string; currency_code: string };
   client: { app: "buyer-studio" | "creator-studio"; captured_at: string };
@@ -329,8 +331,8 @@ export function resolveCaptureShots(configured: { angle: CaptureAngle; position:
 export const DEFAULT_MOCKUP_LIMIT = 5;
 
 /** Max mockups a creator can publish: `limits.max_mockups` / `mockup_limit` / `max_mockups` (assumed), default 5, clamped 1..12. */
-export function resolveMockupLimit(config: { limits?: { max_mockups?: unknown } | null; mockup_limit?: unknown; max_mockups?: unknown } | null | undefined): number {
-  const raw = [config?.limits?.max_mockups, config?.mockup_limit, config?.max_mockups].find(
+export function resolveMockupLimit(config: { capture?: { max_mockups?: unknown } | null; limits?: { max_mockups?: unknown } | null; mockup_limit?: unknown; max_mockups?: unknown } | null | undefined): number {
+  const raw = [config?.capture?.max_mockups, config?.limits?.max_mockups, config?.mockup_limit, config?.max_mockups].find(
     (v) => typeof v === "number" && Number.isFinite(v) || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))),
   );
   const n = raw == null ? DEFAULT_MOCKUP_LIMIT : Math.floor(Number(raw));
@@ -393,7 +395,7 @@ export const UNITS_PER_CM = 0.008;
 /** Decal boundaries follow the real print area (cm) the backend sends; `size` is only the fallback. */
 function zoneSize(z: RawPrintZone): [number, number] {
   const cm = z.print_area_cm;
-  if (z.kind === "wrap" || !Array.isArray(cm)) return z.size;
+  if (z.kind === "wrap" || z.kind === "uv" || !Array.isArray(cm)) return z.size;
   const [w, h] = cm.map(Number);
   return w > 0 && h > 0 ? [w * UNITS_PER_CM, h * UNITS_PER_CM] : z.size;
 }
@@ -420,7 +422,7 @@ export function mapZone(z: RawPrintZone): PrintZone {
     id: z.id,
     ...(z.code ? { code: z.code } : {}),
     label: z.label,
-    kind: z.kind,
+    kind: z.kind === "uv" ? "wrap" : z.kind,
     ...(z.mesh_node ? { meshNode: z.mesh_node } : {}),
     ...(z.projection_depth != null ? { projectionDepth: z.projection_depth } : {}),
     position: pose.position,
@@ -808,7 +810,8 @@ export function buildSaveDesignBody(opts: {
   zoneMethods?: Record<string, string>;
   layers: Layer[];
   bgColor: string | null;
-  mockups: { assetId: string; angle: CaptureAngle; zoneId?: string }[];
+  /** Leave out on the first save: the design is saved first, mockups are attached afterwards with a PUT. */
+  mockups?: { assetId: string; angle: CaptureAngle; zoneId?: string }[];
   derivedFrom: string | null;
   estimate: number;
   now?: Date;
@@ -849,12 +852,17 @@ export function buildSaveDesignBody(opts: {
     // Top level = the method of the first printed zone (each zone also carries its own).
     print_method_id: print_zones[0]?.print_method_id ?? opts.printMethodId,
     print_zones,
-    mockups: opts.mockups.map((m, i) => ({
-      asset_id: m.assetId,
-      angle: m.angle,
-      is_primary: i === 0,
-      display_order: i,
-    })),
+    ...(opts.mockups
+      ? {
+          mockups: opts.mockups.map((m, i) => ({
+            asset_id: m.assetId,
+            angle: m.angle,
+            ...(m.zoneId ? { zone_id: m.zoneId } : {}),
+            is_primary: i === 0,
+            display_order: i,
+          })),
+        }
+      : {}),
     client_price_estimate: { amount: opts.estimate.toFixed(2), currency_code: product.currency },
     client: { app: opts.app ?? "buyer-studio", captured_at: (opts.now ?? new Date()).toISOString() },
   };
