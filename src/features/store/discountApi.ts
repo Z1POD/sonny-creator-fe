@@ -51,13 +51,15 @@ export interface CreateDiscountRulePayload {
 export interface Redemption {
   id: string;
   order_id: string;
-  order_number: string;
   order_status: string;
   /** coupon (a generated code) or product_link (the rule's own code from a product link). */
   source: "coupon" | "product_link";
   coupon_code: string | null;
+  /** Product link: the linked product. Coupon: the order's first item. */
   product_title: string | null;
   amount: string;
+  /** The rule's currency code (e.g. ETB). */
+  currency: string;
   created_at: string;
 }
 

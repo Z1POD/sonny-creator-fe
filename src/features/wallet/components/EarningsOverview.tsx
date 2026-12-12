@@ -7,7 +7,25 @@ import { CheckCircle2, Clock } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPrice } from "@/lib/format";
 import { storeEarningsQuery } from "@/features/store/queries";
+import type { EscrowRow } from "@/features/store/storeApi";
 import { Section } from "@/features/store/components/StatBits";
+
+/** "Sunrise Tee ×2 · Night Hoodie" — the listings in the order (a creator only sees their own). */
+const productLine = (r: EscrowRow) =>
+  r.products.length === 0
+    ? (r.order_number ? `Order ${r.order_number}` : `Order ${r.order_id.slice(0, 8)}`)
+    : r.products.map((p) => (p.quantity > 1 ? `${p.title} ×${p.quantity}` : p.title)).join(" · ");
+
+function ProductStack({ products }: { products: EscrowRow["products"] }) {
+  const shown = products.filter((p) => p.thumbnail_url).slice(0, 2);
+  return (
+    <span className="relative mt-0.5 flex h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-surface-overlay">
+      {shown.length === 0 ? null : shown.map((p, i) => (
+        <img key={p.design_id ?? p.product_id ?? i} src={p.thumbnail_url} alt="" loading="lazy" className={`h-full object-cover ${shown.length > 1 ? "w-1/2" : "w-full"}`} />
+      ))}
+    </span>
+  );
+}
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
@@ -16,6 +34,8 @@ export function EarningsOverview() {
   const { data, isLoading, isError, error, refetch } = useQuery(storeEarningsQuery("30d"));
   const cur = data?.currency;
   const money = (v?: string | null) => (v == null ? "—" : formatPrice(v, cur));
+  // Clearing rows first (closest to withdrawable), then what is still in escrow.
+  const rows = [...(data?.pending_releases ?? []), ...(data?.escrow_holds ?? [])];
 
   return (
     <section className="mt-8 space-y-4">
@@ -58,18 +78,24 @@ export function EarningsOverview() {
           )}
         </Section>
 
-        <Section title="Clearing soon" subtitle="Held in escrow, becoming withdrawable">
+        <Section title="On the way" subtitle="Orders in escrow or clearing, and what's in them">
           {isLoading ? (
             <Skeleton className="h-24 w-full rounded-xl" />
-          ) : !data || data.pending_releases.length === 0 ? (
+          ) : rows.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Nothing waiting to clear.</p>
           ) : (
             <ul className="divide-y divide-border">
-              {data.pending_releases.map((r) => (
-                <li key={r.order_id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{r.product_title}</p>
-                    <p className="text-[11px] text-muted-foreground">Available {when(r.expected_available_at)}</p>
+              {rows.map((r) => (
+                <li key={`${r.state}-${r.order_id}`} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <ProductStack products={r.products} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{productLine(r)}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {r.state === "in_escrow" ? "In escrow" : "Clearing"}
+                        {r.expected_available_at ? ` · available ${when(r.expected_available_at)}` : ""}
+                      </p>
+                    </div>
                   </div>
                   <span className="shrink-0 font-semibold tabular-nums">{formatPrice(r.amount, { symbol: r.currency_symbol })}</span>
                 </li>

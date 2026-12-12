@@ -426,7 +426,7 @@ export function mapZone(z: RawPrintZone): PrintZone {
     ...(z.mesh_node ? { meshNode: z.mesh_node } : {}),
     ...(z.projection_depth != null ? { projectionDepth: z.projection_depth } : {}),
     position: pose.position,
-    rotation: z.rotation ? pose.rotation : pose.rotation,
+    rotation: pose.rotation,
     size: zoneSize(z),
     printAreaCm: z.print_area_cm,
     cameraPosition: z.camera_position,

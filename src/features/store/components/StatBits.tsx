@@ -84,26 +84,6 @@ export const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undef
 export type SeriesMetric = "earnings" | "orders" | "views";
 const valueOf = (p: SeriesPoint, m: SeriesMetric): number => (m === "earnings" ? parseFloat(p.earnings) || 0 : m === "orders" ? p.orders : p.views ?? 0);
 
-/** Tiny line, no axes — the dashboard's 14-day trend. */
-export function Sparkline({ series, metric = "earnings", className = "h-14 w-full" }: { series: SeriesPoint[]; metric?: SeriesMetric; className?: string }) {
-  const d = useMemo(() => {
-    if (series.length < 2) return null;
-    const vals = series.map((p) => valueOf(p, metric));
-    const max = Math.max(...vals, 1);
-    const w = 200, h = 48, pad = 3;
-    const pts = vals.map((v, i) => [pad + (i * (w - pad * 2)) / (vals.length - 1), h - pad - (v / max) * (h - pad * 2)] as const);
-    const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-    return { line, area: `${line} L${pts[pts.length - 1]![0]},${h} L${pts[0]![0]},${h} Z`, w, h };
-  }, [series, metric]);
-  if (!d) return <div className={className} />;
-  return (
-    <svg viewBox={`0 0 ${d.w} ${d.h}`} preserveAspectRatio="none" className={className} aria-hidden>
-      <path d={d.area} fill="var(--color-primary, #C5A059)" opacity={0.15} />
-      <path d={d.line} fill="none" stroke="var(--color-primary, #C5A059)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 /** Full chart with a hover/tap readout and a metric switch (earnings / orders / views when present). */
 export function SeriesChart({ series, loading, symbol, metrics = ["earnings", "orders"] }: { series: SeriesPoint[]; loading?: boolean; symbol: string; metrics?: SeriesMetric[] }) {
   const [metric, setMetric] = useState<SeriesMetric>(metrics[0]!);

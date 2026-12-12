@@ -95,6 +95,28 @@ export interface StoreDashboard {
 
 //     Earnings (GET /store/earnings/?range=)
 
+/** A creator only ever sees their own listings on an order (a buyer's remix shows the source listing). */
+export interface EscrowProduct {
+  product_id: string | null;
+  design_id: string | null;
+  title: string;
+  /** "" when the listing has no mockup. */
+  thumbnail_url: string;
+  quantity: number;
+}
+
+export interface EscrowRow {
+  order_id: string;
+  /** Not in the contract example: shown only if the backend sends it. */
+  order_number?: string;
+  amount: string;
+  state: "in_escrow" | "released" | (string & {});
+  currency_symbol: string;
+  released_at: string | null;
+  expected_available_at: string | null;
+  products: EscrowProduct[];
+}
+
 export interface StoreEarnings {
   range: StatRange;
   currency: Currency;
@@ -119,15 +141,10 @@ export interface StoreEarnings {
     avg_earnings_per_order_delta: number | null;
   };
   series: SeriesPoint[];
-  /** Up to 10 escrow holds already split to the creator's pending accounts, oldest clearance first. */
-  pending_releases: {
-    order_id: string;
-    order_number: string;
-    amount: string;
-    currency_symbol: string;
-    released_at: string;
-    expected_available_at: string;
-  }[];
+  /** Money still in escrow (waiting for delivery), per order. */
+  escrow_holds: EscrowRow[];
+  /** Escrow already released to the creator's pending account, waiting out the pending window. Oldest clearance first. */
+  pending_releases: EscrowRow[];
   lifetime: { earnings: string; orders: number; items_sold: number; withdrawn: string; platform_fees_paid: string };
 }
 

@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { uploadAsset } from "@/shared/api/assets";
 import { ApiError } from "@/shared/api/client";
+import { useConfirm } from "@/shared/components/ConfirmModal";
 import { storeApi, type UpdateStoreProfilePayload } from "../storeApi";
 import { storeKeys, storeProfileQuery } from "../queries";
 
@@ -72,6 +73,7 @@ function ImagePick({
 
 export function StoreProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
+  const [askConfirm, ConfirmDialog] = useConfirm();
   const { data: profile } = useQuery({ ...storeProfileQuery(), enabled: open });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -120,7 +122,14 @@ export function StoreProfileSheet({ open, onOpenChange }: { open: boolean; onOpe
       });
   };
 
-  const remove = (kind: Kind) => {
+  const remove = async (kind: Kind) => {
+    const ok = await askConfirm({
+      title: `Remove your ${kind}?`,
+      description: "Nothing changes on your store until you tap Save. If you close this window without saving, your current image stays as it is.",
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (!ok) return;
     pickToken.current[kind] += 1; // cancels any upload still running for this slot
     setSlots((s) => ({ ...s, [kind]: null }));
     setRemoved((r) => ({ ...r, [kind]: true }));
@@ -170,6 +179,7 @@ export function StoreProfileSheet({ open, onOpenChange }: { open: boolean; onOpe
         </SheetHeader>
 
         <div className="max-h-[calc(92dvh-190px)] space-y-5 overflow-y-auto px-5 py-5 no-scrollbar">
+          <p className="-mb-2 text-[11px] text-muted-foreground">Image changes (add, replace or remove) only reach your store when you tap Save.</p>
           <ImagePick kind="banner" url={shown("banner")} uploading={!!slots.banner?.uploading} onPick={(f) => pick("banner", f)} onRemove={() => remove("banner")} />
           <div className="flex items-center gap-4">
             <ImagePick kind="logo" url={shown("logo")} uploading={!!slots.logo?.uploading} onPick={(f) => pick("logo", f)} onRemove={() => remove("logo")} />
@@ -238,6 +248,7 @@ export function StoreProfileSheet({ open, onOpenChange }: { open: boolean; onOpe
           )}
         </div>
       </SheetContent>
+      {ConfirmDialog}
     </Sheet>
   );
 }

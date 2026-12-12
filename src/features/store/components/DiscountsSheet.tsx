@@ -450,10 +450,10 @@ function ActivityTab({ rule }: { rule: DiscountRule }) {
       {rows.map((r) => (
         <div key={r.id} className="flex items-center gap-3 rounded-xl border border-border bg-surface-overlay px-3 py-2.5 text-sm">
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">Item #{r.product_title}</p>
+            <p className="truncate font-medium">{r.product_title ?? "Order"}</p>
             <p className="truncate text-[11px] text-muted-foreground">{r.coupon_code ?? "Product link"} · {fmtDate(r.created_at)}</p>
           </div>
-          <span className="shrink-0 font-semibold tabular-nums">−{r.amount}</span>
+          <span className="shrink-0 font-semibold tabular-nums">−{r.amount} {r.currency}</span>
         </div>
       ))}
       {pages > 1 && (
