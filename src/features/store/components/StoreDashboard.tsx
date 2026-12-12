@@ -8,8 +8,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowUpRight, ImageIcon, Shirt, Plus, Sparkles,
-  Store as StoreIcon, Wallet as WalletIcon,
+  ImageIcon, Shirt, Plus, Sparkles,
+  Store as StoreIcon,
   Share2, Pencil, Check, Globe, Archive, Trash2,
   Loader2, BadgeCheck, AlertTriangle, Tag, Settings2,
 } from "lucide-react";
@@ -19,8 +19,6 @@ import {
   storeDashboardQuery, storeKeys, storeProductsQuery, storeProductKeys,
 } from "../queries";
 import { storeApi } from "../storeApi";
-import { Delta } from "./StatBits";
-import { escrowOf } from "../storeApi";
 import { StoreProfileSheet } from "./StoreProfileSheet";
 import { storeProductApi, getRetailPrice, type ProductListItem } from "../api";
 import { ProductListSheet, ProductListModal } from "./ProductList";
@@ -32,12 +30,11 @@ import { formatPrice } from "@/lib/format";
 
 //     Stat tile                                                                 
 
-function HeroStat({ label, value, delta, loading }: { label: string; value: string; delta?: number | null; loading?: boolean }) {
+function HeroStat({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-3 backdrop-blur-sm">
       <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
       <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight">{loading ? "…" : value}</div>
-      {delta !== undefined && <div className="mt-0.5"><Delta value={delta} /></div>}
     </div>
   );
 }
@@ -306,12 +303,13 @@ export function StoreDashboard() {
           </div>
         </div>
 
-        {/* Earnings KPIs */}
-        <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <HeroStat label="Today" value={money(d?.earnings.today)} loading={dash.isLoading} />
-          <HeroStat label="This week" value={money(d?.earnings.week)} delta={d?.earnings.week_delta} loading={dash.isLoading} />
-          <HeroStat label="This month" value={money(d?.earnings.month)} delta={d?.earnings.month_delta} loading={dash.isLoading} />
-          <HeroStat label="Lifetime" value={money(d?.earnings.lifetime)} loading={dash.isLoading} />
+        {/* Catalogue at a glance (earnings live in Wallet, trends in Analytics — both in the account menu). */}
+        <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <HeroStat label="Products" value={String(d?.products.total ?? "—")} loading={dash.isLoading} />
+          <HeroStat label="Published" value={String(d?.products.published ?? 0)} loading={dash.isLoading} />
+          <HeroStat label="Draft" value={String(d?.products.draft ?? 0)} loading={dash.isLoading} />
+          <HeroStat label="Archived" value={String(d?.products.archived ?? 0)} loading={dash.isLoading} />
+          <HeroStat label="Sold" value={String(d?.sales.lifetime_items_sold ?? 0)} loading={dash.isLoading} />
         </div>
       </motion.section>
 
@@ -340,34 +338,6 @@ export function StoreDashboard() {
           </div>
         </section>
       )}
-
-      {/* Wallet + catalogue at a glance. Trends, top products and traffic live in Analytics; payouts in Wallet. */}
-      <section className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-3xl border border-border bg-surface p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground"><WalletIcon className="h-4 w-4" /> Wallet</div>
-            <Link to="/wallet" className="inline-flex items-center text-xs font-medium text-primary hover:underline">Open <ArrowUpRight className="ml-1 h-3 w-3" /></Link>
-          </div>
-          <div className="mt-4 text-3xl font-semibold tracking-tight">{money(d?.balances.available)}</div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            In escrow <span className="text-foreground">{money(escrowOf(d?.balances))}</span> · Available to withdraw
-          </div>
-        </div>
-
-        <div className="rounded-3xl border border-border bg-surface p-6">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">Products</p>
-            <Link to="/analytics" className="inline-flex items-center text-xs font-medium text-primary hover:underline">Analytics <ArrowUpRight className="ml-1 h-3 w-3" /></Link>
-          </div>
-          <p className="mt-4 text-3xl font-semibold tracking-tight">{d?.products.total ?? "—"}</p>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span><b className="text-foreground">{d?.products.published ?? 0}</b> published</span>
-            <span><b className="text-foreground">{d?.products.draft ?? 0}</b> draft</span>
-            <span><b className="text-foreground">{d?.products.archived ?? 0}</b> archived</span>
-            {d && <span><b className="text-foreground">{d.sales.lifetime_items_sold}</b> sold</span>}
-          </div>
-        </div>
-      </section>
 
       <section className="mt-4">
         <DiscountSuggestionCard products={productList} productsLoading={products.isLoading} />

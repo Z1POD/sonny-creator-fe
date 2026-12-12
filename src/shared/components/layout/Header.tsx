@@ -10,7 +10,6 @@ import {
   Moon,
   LayoutGrid,
   Store as StoreIcon,
-  Wallet as WalletIcon,
   Sun,
   User as UserIcon,
 } from "lucide-react";
@@ -24,7 +23,6 @@ const NAV = [
   { to: "/catalog", label: "Catalog", icon: Palette },
   { to: "/designs", label: "Designs", icon: LayoutGrid },
   { to: "/store", label: "Store", icon: StoreIcon },
-  { to: "/wallet", label: "Earnings", icon: WalletIcon },
 ] as const;
 
 

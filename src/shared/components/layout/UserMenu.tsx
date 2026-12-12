@@ -4,13 +4,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
-import { BarChart3, LogOut, ShoppingBag } from "lucide-react";
+import { BarChart3, LogOut, ShoppingBag, Wallet } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store";
 import { useTelegram } from "@/shared/hooks/use-telegram";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
-const ACCOUNT_NAV = [{ to: "/analytics", label: "Analytics", icon: BarChart3 }] as const;
+const ACCOUNT_NAV = [
+  { to: "/wallet", label: "Wallet", icon: Wallet },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
+] as const;
 
 // Link to the separate buyer/marketplace app (optional — set VITE_MARKET_APP_URL).
 const BUYER_APP_URL = (import.meta.env.VITE_MARKET_APP_URL as string | undefined) || "";

@@ -5,10 +5,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Coins, Eye, MousePointerClick, Package, ShoppingBag, Wallet } from "lucide-react";
+import { Coins, Eye, MousePointerClick, ShoppingBag, Wallet } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPrice } from "@/lib/format";
 import { KpiCard, Section, SeriesChart } from "@/features/store/components/StatBits";
+import { ProductSalesPie, WeekdayBars } from "./Charts";
 import { analyticsSummaryQuery } from "../queries";
 import type { AnalyticsRange } from "../api";
 
@@ -50,9 +51,8 @@ export function AnalyticsPage() {
         </div>
       )}
 
-      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <KpiCard icon={Coins} label="Earnings" value={money(t?.earnings)} delta={t?.earnings_delta} loading={isLoading} />
-        <KpiCard icon={Package} label="Orders" value={t?.orders ?? "—"} delta={t?.orders_delta} loading={isLoading} />
         <KpiCard icon={ShoppingBag} label="Items sold" value={t?.items_sold ?? "—"} delta={t?.items_sold_delta} loading={isLoading} />
         <KpiCard icon={Eye} label="Views" value={t?.views ?? "—"} delta={t?.views_delta} loading={isLoading} />
         <KpiCard icon={MousePointerClick} label="Conversion" value={t?.conversion_rate != null ? `${t.conversion_rate}%` : "—"} delta={t?.conversion_rate_delta} loading={isLoading} />
@@ -60,12 +60,16 @@ export function AnalyticsPage() {
       </section>
 
       <div className="mt-4">
-        <Section title="Trend" subtitle="Switch between earnings, orders and views">
-          <SeriesChart series={data?.series ?? []} loading={isLoading} symbol={cur?.symbol ?? ""} metrics={["earnings", "orders", "views"]} />
+        <Section title="Trend" subtitle="Switch between earnings and views">
+          <SeriesChart series={data?.series ?? []} loading={isLoading} symbol={cur?.symbol ?? ""} metrics={["earnings", "views"]} />
         </Section>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Section title="Sales by product" subtitle="Share of items sold · top published products">
+          {isLoading ? <Skeleton className="mx-auto h-40 w-40 rounded-full" /> : <ProductSalesPie products={data?.top_products ?? []} />}
+        </Section>
+
         <Section title="Top products" subtitle="By earnings this period" className="lg:col-span-2">
           {isLoading ? (
             <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}</div>
@@ -86,6 +90,13 @@ export function AnalyticsPage() {
               ))}
             </ul>
           )}
+        </Section>
+
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Section title="Best days" subtitle="Earnings by day of the week">
+          {isLoading ? <Skeleton className="h-40 w-full rounded-xl" /> : <WeekdayBars series={data?.series ?? []} symbol={cur?.symbol ?? ""} />}
         </Section>
 
         <Section title="Traffic sources" subtitle="Top sources of product views">

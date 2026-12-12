@@ -161,6 +161,8 @@ export interface PrintZone {
   size: [number, number];
   /** real-world bounds for production */
   printAreaCm: [number, number];
+  /** Keep-out margin inside the print area, mm (backend `safe_margin_mm`; default 3). */
+  safeMarginMm?: number;
   /** camera position for focusing this zone */
   cameraPosition: Vec3;
   allowedMethods: PrintMethodId[];

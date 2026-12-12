@@ -1,8 +1,10 @@
-import { Billboard, Decal, useGLTF } from "@react-three/drei";
+import { Billboard, useGLTF } from "@react-three/drei";
 import { createPortal, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { drawWrap, imageTexture, textTexture, zoneGuideTexture, type LayerTexture } from "../lib/textures";
+import { FacingDecal } from "./FacingDecal";
+import { setLayerAspect } from "../lib/zone-bounds";
 import { ensurePatternUv } from "../lib/pattern-uv";
 import { textureHasInk, sourceHasInk, wrapLayerPoint } from "../lib/picking";
 import { defaultPrintMesh, prepareProductModel, zoneTargetsMesh } from "../lib/product-model";
@@ -38,6 +40,9 @@ function useLayerTexture(layer: Layer) {
     const ready = (t: LayerTexture) => {
       if (!alive) { t.texture.dispose(); return; }
       current = t;
+      setLayerAspect(layer.id, t.aspect);
+      // Re-run the zone clamp now that the artwork's real proportions are known.
+      useStudio.getState().updateTransform(layer.id, {});
       setTex(t);
     };
     if (layer.kind === "text") ready(textTexture(layer));
@@ -63,11 +68,11 @@ function LayerDecal({ layer, zone, order }: { layer: Layer; zone: PrintZone; ord
   if (!tex || !layer.visible || layer.transform.opacity <= 0) return null;
   const p = placement(zone, layer, tex.aspect);
   return (
-    <Decal position={p.pos} rotation={p.rot} scale={p.scale} userData={{ layerId: layer.id }} renderOrder={order + 1}>
+    <FacingDecal position={p.pos} rotation={p.rot} scale={p.scale} userData={{ layerId: layer.id }} renderOrder={order + 1}>
       <meshStandardMaterial map={tex.texture} transparent opacity={layer.transform.opacity}
         roughness={layer.kind === "text" ? 0.9 : 0.75} polygonOffset polygonOffsetFactor={-4 - order}
         depthTest depthWrite={false} />
-    </Decal>
+    </FacingDecal>
   );
 }
 
@@ -164,9 +169,9 @@ function SelectionFrame({ layer, zone, mesh, onHandle }: { layer: Layer; zone: P
   );
   return (
     <>
-      <Decal position={p.pos} rotation={p.rot} scale={[w * 1.04, h * 1.04, p.scale.z]} raycast={() => undefined} userData={{ guide: true }}>
+      <FacingDecal position={p.pos} rotation={p.rot} scale={[w * 1.04, h * 1.04, p.scale.z]} raycast={() => undefined} userData={{ guide: true }}>
         <meshBasicMaterial map={frame} transparent polygonOffset polygonOffsetFactor={-30} depthWrite={false} />
-      </Decal>
+      </FacingDecal>
       {handle("scale", at(w / 2, -h / 2))}
       {handle("rotate", at(0, h / 2 + HS * 0.75))}
       {handle("delete", at(-w / 2, -h / 2))}
@@ -178,10 +183,10 @@ function ZoneGuide({ zone }: { zone: PrintZone }) {
   const tex = useMemo(() => zoneGuideTexture(), []);
   useEffect(() => () => tex.texture.dispose(), [tex]);
   return (
-    <Decal position={zone.position} rotation={zone.rotation}
+    <FacingDecal position={zone.position} rotation={zone.rotation}
       scale={[zone.size[0], zone.size[1], zone.projectionDepth ?? 0.14]} userData={{ guide: true }} raycast={() => undefined}>
       <meshBasicMaterial map={tex.texture} transparent polygonOffset polygonOffsetFactor={-20} depthWrite={false} />
-    </Decal>
+    </FacingDecal>
   );
 }
 
@@ -262,7 +267,10 @@ export function ProductModelView({ model, printZones, layers, colorHex, mode = "
       const wrapLayers = layers.filter((l) => l.visible && product.printZones.some((z) => z.id === l.zoneId && z.kind === "wrap" && zoneTargetsMesh(z, surface.mesh.name, defaultPrintMesh(product.model, instance.printable))));
       // An all-over pattern needs UVs to map onto; a mesh without them is left with its own material.
       const planar = product.model.wrapMapping === "planar";
-      if (planar && wrapLayers.length) ensurePatternUv(surface.mesh);
+      if (planar && wrapLayers.length) {
+        ensurePatternUv(surface.mesh);
+        console.info(`[studio] wrap mapping "planar" active on ${surface.mesh.name} (uv1: ${surface.mesh.geometry.attributes["uv1"]?.count ?? 0} vertices)`);
+      } else if (wrapLayers.length) console.info(`[studio] wrap mapping "uv" on ${surface.mesh.name} (backend wrap_mapping: ${product.model.wrapMapping ?? "unset"})`);
       if (!wrapLayers.length || !surface.mesh.geometry.attributes[planar ? "uv1" : "uv"]) {
         surface.wrapped = false;
         surface.layers = [];

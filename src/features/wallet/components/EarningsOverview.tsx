@@ -84,7 +84,7 @@ export function EarningsOverview() {
           ) : rows.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Nothing waiting to clear.</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="max-h-[21.5rem] divide-y divide-border overflow-y-auto pr-1">
               {rows.map((r) => (
                 <li key={`${r.state}-${r.order_id}`} className="flex items-start justify-between gap-3 py-2.5 text-sm">
                   <div className="flex min-w-0 items-start gap-2.5">

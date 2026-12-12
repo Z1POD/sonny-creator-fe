@@ -2,7 +2,7 @@
 "use client";
 
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutGrid, Palette, Store as StoreIcon, User as UserIcon, Wallet as WalletIcon } from "lucide-react";
+import { LayoutGrid, Palette, Store as StoreIcon, User as UserIcon } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store";
 import { cn } from "@/lib/utils";
 import { UserMenu } from "./UserMenu";
@@ -12,7 +12,6 @@ const TABS = [
   { to: "/catalog", label: "Catalog", icon: LayoutGrid },
   { to: "/designs", label: "Designs", icon: Palette },
   { to: "/store", label: "Store", icon: StoreIcon },
-  { to: "/wallet", label: "Earnings", icon: WalletIcon },
 ] as const;
 
 export function BottomNav() {
@@ -24,7 +23,7 @@ export function BottomNav() {
       aria-label="Primary"
       className="sticky bottom-2 z-30 mx-auto w-[90%] rounded-2xl border border-border glass-strong shadow-2xl backdrop-blur-xl safe-bottom md:hidden"
     >
-      <div className="mx-auto grid max-w-md grid-cols-5">
+      <div className="mx-auto grid max-w-md grid-cols-4">
         {TABS.map(({ to, label, icon: Icon }) => {
           const active = pathname.startsWith(to);
           return (

@@ -49,6 +49,8 @@ export interface RawModel {
   hidden_mesh_nodes?: string[] | null;
   /** "uv" (default) or "planar" (model-space projection, for models with fragmented/missing UVs). */
   wrap_mapping?: "uv" | "planar" | null;
+  /** Model units per real-world cm; sizes decal zones from `print_area_cm`. Without it the legacy constant is used. */
+  units_per_cm?: number | null;
   /** Material slot to recolour / print on; other slots are left alone. */
   material_name?: string | null;
   scale: number;
@@ -139,6 +141,8 @@ export interface RawPrintZone {
   /** Max printable size in model units [w, h]. */
   size: [number, number];
   print_area_cm: [number, number];
+  /** Keep-out margin inside the print area in mm (default 3). */
+  safe_margin_mm?: number | null;
   camera_position: Vec3;
   allowed_method_ids: string[];
 }
@@ -397,11 +401,11 @@ export function mapLayer(raw: RawLayer, fonts: FontOption[]): Layer {
 export const UNITS_PER_CM = 0.008;
 
 /** Decal boundaries follow the real print area (cm) the backend sends; `size` is only the fallback. */
-function zoneSize(z: RawPrintZone): [number, number] {
+function zoneSize(z: RawPrintZone, unitsPerCm = UNITS_PER_CM): [number, number] {
   const cm = z.print_area_cm;
   if (z.kind === "wrap" || z.kind === "uv" || !Array.isArray(cm)) return z.size;
   const [w, h] = cm.map(Number);
-  return w > 0 && h > 0 ? [w * UNITS_PER_CM, h * UNITS_PER_CM] : z.size;
+  return w > 0 && h > 0 ? [w * unitsPerCm, h * unitsPerCm] : z.size;
 }
 
 /**
@@ -419,7 +423,7 @@ export function repairZonePose(z: { code?: string | null; id: string; label: str
   return { position: z.position, rotation: z.rotation };
 }
 
-export function mapZone(z: RawPrintZone): PrintZone {
+export function mapZone(z: RawPrintZone, unitsPerCm?: number | null): PrintZone {
   const pose = repairZonePose({ ...z, rotation: z.rotation ?? [0, 0, 0] });
   return {
     // The save body and layers address a zone by its id (the printable area's UUID); `code` is only a readable hint.
@@ -431,8 +435,9 @@ export function mapZone(z: RawPrintZone): PrintZone {
     ...(z.projection_depth != null ? { projectionDepth: z.projection_depth } : {}),
     position: pose.position,
     rotation: pose.rotation,
-    size: zoneSize(z),
+    size: zoneSize(z, unitsPerCm && unitsPerCm > 0 ? unitsPerCm : UNITS_PER_CM),
     printAreaCm: z.print_area_cm,
+    ...(z.safe_margin_mm != null && z.safe_margin_mm >= 0 ? { safeMarginMm: z.safe_margin_mm } : {}),
     cameraPosition: z.camera_position,
     allowedMethods: z.allowed_method_ids ?? [],
   };
@@ -552,7 +557,7 @@ export function mapViewer3D(raw: RawViewer3D): Viewer3D {
     environment: sc.environment,
     ...(sc.rotation ? { rotation: sc.rotation } : {}),
     background: sc.background,
-    printZones: raw.print_zones.map(mapZone),
+    printZones: raw.print_zones.map((z) => mapZone(z, raw.model.units_per_cm)),
     // Fonts only matter when a layer lacks `font_family`; the viewer has no font list, so none are needed.
     // A layer may reference its zone by UUID or by code; either resolves to the zone's `id`.
     layers: (raw.layers ?? []).map((l) => {
@@ -584,7 +589,7 @@ export function mapStudioConfig(raw: RawStudioConfig): ProductConfig {
   }
   const toUuid = (ref: string) => methodRef.get(ref) ?? ref;
   const printZones: PrintZone[] = raw.print_zones.map((z) => {
-    const mapped = mapZone(z);
+    const mapped = mapZone(z, raw.model.units_per_cm);
     return { ...mapped, allowedMethods: mapped.allowedMethods.map(toUuid) };
   });
   const printMethods: PrintMethod[] = raw.print_methods.map((m) => ({

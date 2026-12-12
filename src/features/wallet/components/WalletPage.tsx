@@ -24,6 +24,8 @@ import { AddMethodModal } from "./AddMethodModal";
 import { PayoutSettingsModal } from "./PayoutSettingsModal";
 import { TransactionRow } from "./TransactionRow";
 import { WithdrawalRow } from "./WithdrawalRow";
+import { formatPrice } from "@/lib/format";
+import { storeDashboardQuery } from "@/features/store/queries";
 import { EarningsOverview } from "./EarningsOverview";
 import { EmptyState, ErrorState, ListSkeleton } from "./WalletListStates";
 
@@ -32,6 +34,7 @@ export function WalletPage() {
   const [askConfirm, ConfirmDialog] = useConfirm();
   const { data: walletRes, isLoading: walletLoading } = useQuery(walletDetailQuery());
   const { data: balanceRes } = useQuery(walletBalanceQuery());
+  const todayEarnings = useQuery(storeDashboardQuery());
 
   // Transactions — infinite query (paginated "Load more")
   const {
@@ -173,8 +176,8 @@ export function WalletPage() {
           <div className="mt-1 text-lg font-semibold">{formatMoney(totalWithdrawn, symbol)}</div>
         </div>
         <div className="rounded-2xl border border-border bg-surface p-4">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Platform fees paid</div>
-          <div className="mt-1 text-lg font-semibold">{formatMoney(wallet?.total_platform_fees_paid ?? "0.00", symbol)}</div>
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Today's earnings</div>
+          <div className="mt-1 text-lg font-semibold">{todayEarnings.data ? formatPrice(todayEarnings.data.earnings.today, todayEarnings.data.currency) : "—"}</div>
         </div>
       </section>
 
